@@ -38,7 +38,7 @@
 
             var accountPopupVisible = false
 
-            var selectedInteractions = []
+            var selectedInteractions = {}
 
             const supabaseUrl = "https://huylrrogzvynamyfyvaf.supabase.co/functions/v1/"
             const supabaseApiKey = "sb_publishable_AKQxiJ0muIg6Y3htF9D1gg_wyU1pYbV"
@@ -78,42 +78,108 @@
                 cookieStore.delete("login_token")
             }
 
+            function getInitialInteractionCount(prof, rowIndex, rarityIndex) {
+                if (!Array.isArray(liveInteractions)) return 0
+
+                const entry =
+                    (prof.id !== "" && prof.id !== undefined
+                        ? liveInteractions.find(item => String(item.prof_id) === String(prof.id))
+                        : null) || liveInteractions[rowIndex]
+
+                if (!entry || !Array.isArray(entry.live_interactions)) return 0
+
+                let total = 0
+                entry.live_interactions.forEach(item => {
+                    const rarity = item.iteraction ?? item.interaction
+                    if (Number(rarity) === Number(rarityIndex)) {
+                        total += Number(item.count ?? 1)
+                    }
+                })
+                return total
+            }
+
             accountDisplayName.innerText = user.displayName
             accountUsername.innerText = "@" + user.username
 
             const raritaInterazioni = ["comune", "rara", "epica", "leggendaria"]
-            interactions.forEach(prof => {
-                var profRow = document.createElement("tr")
 
-                var profNome = document.createElement("td")
-                profNome.innerText = prof.nome
+            interactions.forEach((prof, profIndex) => {
+                const profRow = document.createElement("tr")
 
+                const profNome = document.createElement("td")
+                profNome.innerText = prof.nome ?? ""
                 profRow.appendChild(profNome)
 
-                prof.interactions.forEach((element, index) => {
-                    const interaction = element
-                    var profInter = document.createElement("td")
-                    profInter.className = `interazione-${raritaInterazioni[index]} clickable`
-                    profInter.addEventListener("click", () => {
-                        selectedInteractions.push({ [prof.id]: index + 1 })
-                        profInter.classList.add("td-selected")
-                    })
-                    var profInterDiv = document.createElement("div")
+                const profKey = prof.id !== "" && prof.id !== undefined ? prof.id : profIndex
+                const profList = Array.isArray(prof.interactions) ? prof.interactions : []
+
+                raritaInterazioni.forEach((rarityName, index) => {
+                    const interaction = profList[index] || { nome: "", punti: 0 }
+                    const rarityIndex = index + 1
+                    const key = `${profKey}_${rarityIndex}`
+                    let count = getInitialInteractionCount(prof, profIndex, rarityIndex)
+                    selectedInteractions[key] = count
+
+                    const profInter = document.createElement("td")
+                    profInter.className = `interazione-${rarityName}`
+
+                    const profInterDiv = document.createElement("div")
                     profInterDiv.className = "interaction-div"
-                    var profInterNome = document.createElement("span")
-                    var profInterPunti = document.createElement("span")
-                    profInterNome.innerText = interaction.nome
-                    profInterPunti.innerText = interaction.punti
+
+                    const profInterNome = document.createElement("span")
+                    const profInterPunti = document.createElement("span")
+                    profInterNome.innerText = interaction.nome ?? ""
+                    profInterPunti.innerHTML = `<b>${interaction.punti}</b> punti` ?? 0
                     profInterPunti.className = "interaction-punti"
+
+                    const stepper = document.createElement("div")
+                    stepper.className = "interaction-stepper"
+
+                    const minusBtn = document.createElement("button")
+                    minusBtn.type = "button"
+                    minusBtn.className = "stepper-btn"
+                    minusBtn.innerText = "-"
+
+                    const countSpan = document.createElement("span")
+                    countSpan.className = "stepper-value"
+                    countSpan.innerText = count
+
+                    const plusBtn = document.createElement("button")
+                    plusBtn.type = "button"
+                    plusBtn.className = "stepper-btn"
+                    plusBtn.innerText = "+"
+
+                    function syncValue(nextCount) {
+                        count = Math.max(0, nextCount)
+                        selectedInteractions[key] = count
+                        countSpan.innerText = count
+                        profInter.classList.toggle("td-selected", count !== 0)
+                    }
+
+                    minusBtn.addEventListener("click", () => {
+                        syncValue(count - 1)
+                    })
+
+                    plusBtn.addEventListener("click", () => {
+                        syncValue(count + 1)
+                    })
+
+                    syncValue(count)
+
+                    stepper.appendChild(minusBtn)
+                    stepper.appendChild(countSpan)
+                    stepper.appendChild(plusBtn)
+
                     profInterDiv.appendChild(profInterNome)
                     profInterDiv.appendChild(profInterPunti)
+                    profInterDiv.appendChild(stepper)
                     profInter.appendChild(profInterDiv)
 
                     profRow.appendChild(profInter)
                 })
 
                 interactionsContainer.appendChild(profRow)
-            });
+            })
 
 
             function checkAccountPopup() {
