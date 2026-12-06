@@ -444,6 +444,22 @@ td>.interaction-div {
     border: solid 0.2em var(--interazione-leggendaria);
 }
 
+.interazione-comune-row {
+    background-color: var(--interazione-comune);
+}
+
+.interazione-rara-row {
+    background-color: var(--interazione-rara);
+}
+
+.interazione-epica-row {
+    background-color: var(--interazione-epica);
+}
+
+.interazione-leggendaria-row {
+    background-color: var(--interazione-leggendaria);
+}
+
 @media (max-width: 600px) {
     body {
         font-size: 14px;
