@@ -4,10 +4,12 @@
     --background-color: #161616;
     --background-color-form: #292929;
     --background-color-input: #313131;
+    --background-color-input-active: #2b3b50;
     --border-color-form: #4b4b4b;
     --border-color-input: #585858;
     --background-color-disabled: #585858;
-    --error-color: #ff1e00;
+    --error-color: hsl(7, 100%, 50%);
+    --error-background: hsl(7, 100%, 26%);
     --border-color-input-error: #3f2222;
     --text-color: #ffffff;
     --secondary-text-color: #cacaca;
@@ -17,6 +19,13 @@
     --interazione-rara: hsl(114, 60%, 20%);
     --interazione-epica: hsl(293, 71%, 25%);
     --interazione-leggendaria: hsl(41, 80%, 25%);
+    --interazione-leggendaria-fade: hsl(41, 90%, 52%);
+
+
+    --punti-interazione-comune: hsl(205, 50%, 60%);
+    --punti-interazione-rara: hsl(114, 60%, 60%);
+    --punti-interazione-epica: hsl(293, 71%, 65%);
+    --punti-interazione-leggendaria: hsl(41, 80%, 65%);
 
     --popup-bezier: cubic-bezier(.1, .34, .38, 1)
 }
@@ -44,17 +53,47 @@ html {
     text-shadow: none;
 }
 
+html:has(body.init-body) {
+    height: 100%;
+    background-color: var(--background-color);
+    position: relative;
+}
+
+html:has(body.init-body)::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: url("loading.svg") center center no-repeat;
+    pointer-events: none;
+    opacity: 0;
+    animation: fade-in-loader 1s ease-out 0.5s forwards;
+}
+
+@keyframes fade-in-loader {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
 body {
     min-height: 100dvh;
     margin: 0;
+    background-color: var(--background-color);
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     font-family: Poppins, sans-serif;
     font-weight: 400;
     font-style: normal;
     font-size: min(calc(1vw*3.5), 20px);
-    background-color: var(--background-color);
     color: var(--text-color);
     overflow-x: clip;
+}
+
+body.init-body {
+    display: none;
 }
 
 .display-flex {
@@ -64,6 +103,54 @@ body {
 
 .inline-margin {
     margin-inline-start: 0.25em;
+}
+
+
+#edge-error-log {
+    position: fixed;
+    top: 0.8em;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9999;
+    max-width: calc(100vw - 1.6em);
+    padding: 0.6em 0.9em;
+    border-radius: 0.6em;
+    background: var(--error-background);
+    border: solid 1px var(--error-color);
+    color: var(--text-color);
+    font-size: 0.9em;
+    font-weight: 500;
+    line-height: 1.4;
+    box-shadow: 0 0.5em 0.8em #0000006c;
+    pointer-events: none;
+    animation: edgeErrorLifecycle 5s ease forwards;
+}
+
+#edge-error-log.hidden {
+    display: none;
+    animation: none;
+}
+
+@keyframes edgeErrorLifecycle {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -0.5em);
+    }
+
+    10% {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+
+    80% {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -0.4em);
+    }
 }
 
 button {
@@ -128,6 +215,19 @@ input.error {
     background-color: var(--border-color-input-error);
 }
 
+input:autofill,
+input:autofill:hover,
+input:autofill:focus,
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+    background-color: var(--background-color-input-active) !important;
+    -webkit-box-shadow: 0 0 0 100em var(--background-color-input-active) inset !important;
+    box-shadow: 0 0 0 100em var(--background-color-input-active) inset !important;
+    -webkit-text-fill-color: var(--text-color) !important;
+    color: var(--text-color) !important;
+}
+
 .input-edit {
     field-sizing: content;
     min-width: 1ch;
@@ -136,6 +236,26 @@ input.error {
 
 .login-form {
     width: 20em;
+}
+
+.password-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.password-field > input {
+    width: 100%;
+    padding-inline-end: 2.4em;
+}
+
+.password-field > .show-password-btn {
+    position: absolute;
+    right: 0.45em;
+    top: 50%;
+    transform: translateY(-50%);
+    bottom: auto;
 }
 
 .center-container {
@@ -213,6 +333,7 @@ input.error {
     margin: 0;
     min-width: 2em;
     min-height: 2em;
+    box-shadow: -0.3em 0.3em 0.5em #0000006c;
 }
 
 .popup {
@@ -221,13 +342,33 @@ input.error {
     border-radius: 1em;
     border: 1px solid var(--border-color-form);
     transform-origin: top right;
+    transform: scale(1);
+    box-shadow: -0.3em 0.3em 0.5em #0000006c;
+}
+
+.popup-content {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    margin: 1em;
 }
 
 .popup-element {
     display: flex;
     flex-direction: column;
-    position: relative;
-    margin: 1em;
+    align-items: stretch;
+    gap: 0.75em;
+    width: 100%;
+    padding: 1em;
+}
+
+.popup-padded {
+    width: 100%;
+    padding: 0.5em 0.5em;
+}
+
+#log-out {
+    width: 100%;
 }
 
 .top-menu {
@@ -271,8 +412,9 @@ input.error {
     position: fixed;
     right: calc(1em + env(safe-area-inset-right));
     top: calc(1em + env(safe-area-inset-top));
-    padding: 0.5em 0 0 0;
+    padding: 0;
     width: min(20em, calc(100vw - 2em - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    filter: drop-shadow(-0.3em 0.3em 0.5em #0000006c);
 }
 
 .small-text {
@@ -346,7 +488,7 @@ td {
     min-height: 4.5em;
 }
 
-#interactions-container tr > *:first-child {
+#interactions-container tr>*:first-child {
     position: sticky;
     left: 0;
     z-index: 2;
@@ -444,6 +586,23 @@ td>.interaction-div {
     border: solid 0.2em var(--interazione-leggendaria);
 }
 
+.punti-interazione-comune {
+    color: var(--punti-interazione-comune);
+}
+
+.punti-interazione-rara {
+    color: var(--punti-interazione-rara);
+}
+
+.punti-interazione-epica {
+    color: var(--punti-interazione-epica);
+}
+
+.punti-interazione-leggendaria {
+    color: var(--punti-interazione-leggendaria);
+}
+
+
 .interazione-comune-row {
     background-color: var(--interazione-comune);
 }
@@ -457,7 +616,23 @@ td>.interaction-div {
 }
 
 .interazione-leggendaria-row {
-    background-color: var(--interazione-leggendaria);
+    background: linear-gradient(120deg, var(--interazione-leggendaria), var(--interazione-leggendaria-fade), var(--interazione-leggendaria));
+    background-size: 300% 300%;
+    animation: slide-bg 6s ease infinite;
+}
+
+@keyframes slide-bg {
+    0% {
+        background-position: 0% 50%;
+    }
+
+    50% {
+        background-position: 100% 50%;
+    }
+
+    100% {
+        background-position: 0% 50%;
+    }
 }
 
 @media (max-width: 600px) {

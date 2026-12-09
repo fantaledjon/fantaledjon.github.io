@@ -19,274 +19,273 @@
     <meta name="apple-mobile-web-app-title" content="FantaLedjon">
 
     <link rel="apple-touch-icon" href="/icon-180.png">
-<script>
-    addEventListener("DOMContentLoaded", async () => {
-        const accountButton = document.getElementById("account-button")
-        const accountPopup = document.getElementById("account-popup")
-        const accountDisplayName = document.getElementById("account-displayname")
-        const accountDisplayNameEdit = document.getElementById("account-displayname-edit")
-        const accountUsername = document.getElementById("account-username")
-        const accountEditNameButton = document.getElementById("account-edit-name-button")
-        const editIcon = document.getElementById("edit-icon")
-        const editIconOk = document.getElementById("edit-icon-ok")
-        const interactionsContainer = document.getElementById("interactions-container")
-        const saveButton = document.getElementById("form-save")
-        const cancelButton = document.getElementById("form-cancel")
+    <script>
+        /*    
+        addEventListener("DOMContentLoaded", async () => {
+            const accountButton = document.getElementById("account-button")
+            const accountPopup = document.getElementById("account-popup")
+            const accountDisplayName = document.getElementById("account-displayname")
+            const accountDisplayNameEdit = document.getElementById("account-displayname-edit")
+            const accountUsername = document.getElementById("account-username")
+            const accountEditNameButton = document.getElementById("account-edit-name-button")
+            const editIcon = document.getElementById("edit-icon")
+            const editIconOk = document.getElementById("edit-icon-ok")
+            const interactionsContainer = document.getElementById("interactions-container")
+            const saveButton = document.getElementById("form-save")
+            const cancelButton = document.getElementById("form-cancel")
 
-        const accountDisplayNameEditClassList = accountDisplayNameEdit.classList.toString()
-        const accountPopupClassList = accountPopup.classList.toString()
-        accountPopup.classList.add("hidden")
-        accountDisplayNameEdit.classList.add("hidden")
+            const accountDisplayNameEditClassList = accountDisplayNameEdit.classList.toString()
+            const accountPopupClassList = accountPopup.classList.toString()
+            accountPopup.classList.add("hidden")
+            accountDisplayNameEdit.classList.add("hidden")
 
-        let accountPopupVisible = false
+            let accountPopupVisible = false
 
-        // Tracks counts as: { "profId_rarityIndex": count } (e.g., { "12_1": 3 })
-        let interactionCounts = {}
+            // Tracks counts as: { "profId_rarityIndex": count } (e.g., { "12_1": 3 })
+            let interactionCounts = {}
 
-        const supabaseUrl = "https://huylrrogzvynamyfyvaf.supabase.co/functions/v1/"
-        const supabaseApiKey = "sb_publishable_AKQxiJ0muIg6Y3htF9D1gg_wyU1pYbV"
+            const supabaseUrl = "https://huylrrogzvynamyfyvaf.supabase.co/functions/v1/"
+            const supabaseApiKey = "sb_publishable_AKQxiJ0muIg6Y3htF9D1gg_wyU1pYbV"
 
-        async function edgeFunction(name, method, body, enableToken = true) {
-            const response = await fetch(supabaseUrl + name, {
-                method,
-                ...(body && { body: JSON.stringify(body) }),
-                headers: {
-                    "Content-Type": "application/json",
-                    apikey: supabaseApiKey,
-                    ...(enableToken && { token })
-                }
-            })
-            return response.json();
-        }
-
-        const loginTokenCookie = await cookieStore.get("login_token")
-        if (!loginTokenCookie) location = "/login"
-        const token = loginTokenCookie.value
-
-        const [user, interactions, team, liveInteractions] = await Promise.all([
-            edgeFunction("get-user", "GET"),
-            edgeFunction("get-interactions", "GET"),
-            edgeFunction("get-team", "GET"),
-            edgeFunction("get-live-interactions", "GET")
-        ]);
-
-        console.log("Interactions:", interactions)
-        console.log("Live Interactions from Supabase:", liveInteractions)
-
-        if (user.error) {
-            location = "/login"
-            cookieStore.delete("login_token")
-        }
-
-        accountDisplayName.innerText = user.displayName
-        accountUsername.innerText = "@" + user.username
-
-        // 1. Parse initial counts from Supabase (liveInteractions)
-        // Adjust property names (prof_id / rarity / count) if your Supabase table uses different column names
-        function loadInitialCounts(data) {
-            interactionCounts = {}
-            if (!Array.isArray(data)) return
-
-            data.forEach(item => {
-                // Supports formats like { prof_id: 1, interaction: 2, count: 3 } OR repeated objects like { 1: 2 }
-                if (item.prof_id !== undefined && (item.interaction !== undefined || item.rarity !== undefined)) {
-                    const rIndex = item.interaction ?? item.rarity
-                    const key = `${item.prof_id}_${rIndex}`
-                    interactionCounts[key] = (interactionCounts[key] || 0) + (item.count ?? 1)
-                } else {
-                    // Fallback if liveInteractions is an array of { [profId]: rarityIndex }
-                    const [profId, rIndex] = Object.entries(item)[0] || []
-                    if (profId && rIndex) {
-                        const key = `${profId}_${rIndex}`
-                        interactionCounts[key] = (interactionCounts[key] || 0) + 1
+            async function edgeFunction(name, method, body, enableToken = true) {
+                const response = await fetch(supabaseUrl + name, {
+                    method,
+                    ...(body && { body: JSON.stringify(body) }),
+                    headers: {
+                        "Content-Type": "application/json",
+                        apikey: supabaseApiKey,
+                        ...(enableToken && { token })
                     }
-                }
-            })
-        }
+                })
+                return response.json();
+            }
 
-        loadInitialCounts(liveInteractions)
+            const loginTokenCookie = await cookieStore.get("login_token")
+            if (!loginTokenCookie) location = "/login"
+            const token = loginTokenCookie.value
 
-        // Keep track of UI update functions so "Annulla" (Cancel) can reset the table visually
-        const cellUpdaters = []
+            const [user, interactions, team, liveInteractions] = await Promise.all([
+                edgeFunction("get-user", "GET"),
+                edgeFunction("get-interactions", "GET"),
+                edgeFunction("get-team", "GET"),
+                edgeFunction("get-live-interactions", "GET")
+            ]);
 
-        const raritaInterazioni = ["comune", "rara", "epica", "leggendaria"]
-        interactions.forEach(prof => {
-            const profRow = document.createElement("tr")
+            if (user.error) {
+                location = "/login"
+                cookieStore.delete("login_token")
+            }
 
-            const profNome = document.createElement("td")
-            profNome.innerText = prof.nome
-            profRow.appendChild(profNome)
 
-            prof.interactions.forEach((interaction, index) => {
-                const rarityIndex = index + 1
-                const key = `${prof.id}_${rarityIndex}`
+            document.body.classList = ""
 
-                const profInter = document.createElement("td")
-                profInter.className = `interazione-${raritaInterazioni[index]} clickable`
+            accountDisplayName.innerText = user.displayName
+            accountUsername.innerText = "@" + user.username
 
-                const profInterDiv = document.createElement("div")
-                profInterDiv.className = "interaction-div"
+            // 1. Parse initial counts from Supabase (liveInteractions)
+            // Adjust property names (prof_id / rarity / count) if your Supabase table uses different column names
+            function loadInitialCounts(data) {
+                interactionCounts = {}
+                if (!Array.isArray(data)) return
 
-                const profInterNome = document.createElement("span")
-                profInterNome.innerText = interaction.nome
-
-                const profInterPunti = document.createElement("span")
-                profInterPunti.innerText = interaction.punti
-                profInterPunti.className = "interaction-punti"
-
-                // Quantity selector UI (- [count] +)
-                const qtyControls = document.createElement("div")
-                qtyControls.className = "quantity-controls hidden"
-
-                const minusBtn = document.createElement("button")
-                minusBtn.type = "button"
-                minusBtn.className = "qty-btn"
-                minusBtn.innerText = "-"
-
-                const qtyValue = document.createElement("span")
-                qtyValue.className = "qty-value"
-                qtyValue.innerText = "0"
-
-                const plusBtn = document.createElement("button")
-                plusBtn.type = "button"
-                plusBtn.className = "qty-btn"
-                plusBtn.innerText = "+"
-
-                qtyControls.appendChild(minusBtn)
-                qtyControls.appendChild(qtyValue)
-                qtyControls.appendChild(plusBtn)
-
-                profInterDiv.appendChild(profInterNome)
-                profInterDiv.appendChild(profInterPunti)
-                profInterDiv.appendChild(qtyControls)
-                profInter.appendChild(profInterDiv)
-
-                // Updates visual state based on current count
-                function updateCellUI() {
-                    const count = interactionCounts[key] || 0
-                    if (count > 0) {
-                        profInter.classList.add("td-selected")
-                        qtyControls.classList.remove("hidden")
-                        qtyValue.innerText = count
+                data.forEach(item => {
+                    // Supports formats like { prof_id: 1, interaction: 2, count: 3 } OR repeated objects like { 1: 2 }
+                    if (item.prof_id !== undefined && (item.interaction !== undefined || item.rarity !== undefined)) {
+                        const rIndex = item.interaction ?? item.rarity
+                        const key = `${item.prof_id}_${rIndex}`
+                        interactionCounts[key] = (interactionCounts[key] || 0) + (item.count ?? 1)
                     } else {
-                        delete interactionCounts[key]
-                        profInter.classList.remove("td-selected")
-                        qtyControls.classList.add("hidden")
-                        qtyValue.innerText = "0"
-                    }
-                }
-
-                cellUpdaters.push(updateCellUI)
-
-                // Clicking the cell selects it (sets to 1) or increments it if already selected
-                profInter.addEventListener("click", () => {
-                    const current = interactionCounts[key] || 0
-                    interactionCounts[key] = current + 1
-                    updateCellUI()
-                })
-
-                // Decrease count (deselects automatically when it hits 0)
-                minusBtn.addEventListener("click", (e) => {
-                    e.stopPropagation() // Prevent triggering cell click
-                    const current = interactionCounts[key] || 0
-                    if (current > 0) {
-                        interactionCounts[key] = current - 1
-                        updateCellUI()
+                        // Fallback if liveInteractions is an array of { [profId]: rarityIndex }
+                        const [profId, rIndex] = Object.entries(item)[0] || []
+                        if (profId && rIndex) {
+                            const key = `${profId}_${rIndex}`
+                            interactionCounts[key] = (interactionCounts[key] || 0) + 1
+                        }
                     }
                 })
+            }
 
-                // Increase count
-                plusBtn.addEventListener("click", (e) => {
-                    e.stopPropagation() // Prevent triggering cell click
-                    const current = interactionCounts[key] || 0
-                    interactionCounts[key] = current + 1
-                    updateCellUI()
-                })
-
-                // Initialize UI with values pulled from Supabase
-                updateCellUI()
-
-                profRow.appendChild(profInter)
-            })
-
-            interactionsContainer.appendChild(profRow)
-        });
-
-        // Save button handler: converts counts back into a payload for Supabase
-        saveButton.addEventListener("click", async () => {
-            // Format as [{ prof_id: 1, interaction: 2, count: 3 }, ...]
-            const payload = Object.entries(interactionCounts).map(([key, count]) => {
-                const [profId, rarityIndex] = key.split("_").map(Number)
-                return {
-                    prof_id: profId,
-                    interaction: rarityIndex,
-                    count: count
-                }
-            })
-
-            console.log("Saving payload:", payload)
-            // Replace 'save-live-interactions' with your actual save Edge Function name
-            await edgeFunction("save-live-interactions", "POST", { interactions: payload })
-        })
-
-        // Cancel button handler: resets back to the initial Supabase values
-        cancelButton.addEventListener("click", () => {
             loadInitialCounts(liveInteractions)
-            cellUpdaters.forEach(update => update())
-        })
 
-        // --- Account Popup & Edit Logic ---
-        function checkAccountPopup() {
-            if (accountPopupVisible == true) {
-                accountPopup.classList = accountPopupClassList + " popup-hiding"
-                accountPopupVisible = null
-                accountPopup.blur()
-                setTimeout(() => {
-                    accountPopup.classList = accountPopupClassList + " hidden"
-                    accountPopupVisible = false
-                }, 200);
-            } else if (accountPopupVisible == false) {
-                accountPopup.classList = accountPopupClassList + " popup-showing"
-                accountPopupVisible = null
-                setTimeout(() => {
-                    accountPopup.classList = accountPopupClassList
-                    accountPopup.focus()
-                    accountPopupVisible = true
-                }, 200);
+            // Keep track of UI update functions so "Annulla" (Cancel) can reset the table visually
+            const cellUpdaters = []
+
+            const raritaInterazioni = ["comune", "rara", "epica", "leggendaria"]
+            interactions.forEach(prof => {
+                const profRow = document.createElement("tr")
+
+                const profNome = document.createElement("td")
+                profNome.innerText = prof.nome
+                profRow.appendChild(profNome)
+
+                prof.interactions.forEach((interaction, index) => {
+                    const rarityIndex = index + 1
+                    const key = `${prof.id}_${rarityIndex}`
+
+                    const profInter = document.createElement("td")
+                    profInter.className = `interazione-${raritaInterazioni[index]} clickable`
+
+                    const profInterDiv = document.createElement("div")
+                    profInterDiv.className = "interaction-div"
+
+                    const profInterNome = document.createElement("span")
+                    profInterNome.innerText = interaction.nome
+
+                    const profInterPunti = document.createElement("span")
+                    profInterPunti.innerText = interaction.punti
+                    profInterPunti.className = "interaction-punti"
+
+                    // Quantity selector UI (- [count] +)
+                    const qtyControls = document.createElement("div")
+                    qtyControls.className = "quantity-controls hidden"
+
+                    const minusBtn = document.createElement("button")
+                    minusBtn.type = "button"
+                    minusBtn.className = "qty-btn"
+                    minusBtn.innerText = "-"
+
+                    const qtyValue = document.createElement("span")
+                    qtyValue.className = "qty-value"
+                    qtyValue.innerText = "0"
+
+                    const plusBtn = document.createElement("button")
+                    plusBtn.type = "button"
+                    plusBtn.className = "qty-btn"
+                    plusBtn.innerText = "+"
+
+                    qtyControls.appendChild(minusBtn)
+                    qtyControls.appendChild(qtyValue)
+                    qtyControls.appendChild(plusBtn)
+
+                    profInterDiv.appendChild(profInterNome)
+                    profInterDiv.appendChild(profInterPunti)
+                    profInterDiv.appendChild(qtyControls)
+                    profInter.appendChild(profInterDiv)
+
+                    // Updates visual state based on current count
+                    function updateCellUI() {
+                        const count = interactionCounts[key] || 0
+                        if (count > 0) {
+                            profInter.classList.add("td-selected")
+                            qtyControls.classList.remove("hidden")
+                            qtyValue.innerText = count
+                        } else {
+                            delete interactionCounts[key]
+                            profInter.classList.remove("td-selected")
+                            qtyControls.classList.add("hidden")
+                            qtyValue.innerText = "0"
+                        }
+                    }
+
+                    cellUpdaters.push(updateCellUI)
+
+                    // Clicking the cell selects it (sets to 1) or increments it if already selected
+                    profInter.addEventListener("click", () => {
+                        const current = interactionCounts[key] || 0
+                        interactionCounts[key] = current + 1
+                        updateCellUI()
+                    })
+
+                    // Decrease count (deselects automatically when it hits 0)
+                    minusBtn.addEventListener("click", (e) => {
+                        e.stopPropagation() // Prevent triggering cell click
+                        const current = interactionCounts[key] || 0
+                        if (current > 0) {
+                            interactionCounts[key] = current - 1
+                            updateCellUI()
+                        }
+                    })
+
+                    // Increase count
+                    plusBtn.addEventListener("click", (e) => {
+                        e.stopPropagation() // Prevent triggering cell click
+                        const current = interactionCounts[key] || 0
+                        interactionCounts[key] = current + 1
+                        updateCellUI()
+                    })
+
+                    // Initialize UI with values pulled from Supabase
+                    updateCellUI()
+
+                    profRow.appendChild(profInter)
+                })
+
+                interactionsContainer.appendChild(profRow)
+            });
+
+            // Save button handler: converts counts back into a payload for Supabase
+            saveButton.addEventListener("click", async () => {
+                // Format as [{ prof_id: 1, interaction: 2, count: 3 }, ...]
+                const payload = Object.entries(interactionCounts).map(([key, count]) => {
+                    const [profId, rarityIndex] = key.split("_").map(Number)
+                    return {
+                        prof_id: profId,
+                        interaction: rarityIndex,
+                        count: count
+                    }
+                })
+
+                console.log("Saving payload:", payload)
+                // Replace 'save-live-interactions' with your actual save Edge Function name
+                await edgeFunction("save-live-interactions", "POST", { interactions: payload })
+            })
+
+            // Cancel button handler: resets back to the initial Supabase values
+            cancelButton.addEventListener("click", () => {
+                loadInitialCounts(liveInteractions)
+                cellUpdaters.forEach(update => update())
+            })
+
+            // --- Account Popup & Edit Logic ---
+            function checkAccountPopup() {
+                if (accountPopupVisible == true) {
+                    accountPopup.classList = accountPopupClassList + " popup-hiding"
+                    accountPopupVisible = null
+                    accountPopup.blur()
+                    setTimeout(() => {
+                        accountPopup.classList = accountPopupClassList + " hidden"
+                        accountPopupVisible = false
+                    }, 200);
+                } else if (accountPopupVisible == false) {
+                    accountPopup.classList = accountPopupClassList + " popup-showing"
+                    accountPopupVisible = null
+                    setTimeout(() => {
+                        accountPopup.classList = accountPopupClassList
+                        accountPopup.focus()
+                        accountPopupVisible = true
+                    }, 200);
+                }
             }
-        }
 
-        accountButton.addEventListener("click", checkAccountPopup)
-        accountPopup.addEventListener("focusout", (e) => {
-            if (!accountPopup.contains(e.relatedTarget)) checkAccountPopup()
+            accountButton.addEventListener("click", checkAccountPopup)
+            accountPopup.addEventListener("focusout", (e) => {
+                if (!accountPopup.contains(e.relatedTarget)) checkAccountPopup()
+            })
+
+            let accountNameEditing = false
+
+            accountEditNameButton.addEventListener("click", () => {
+                if (accountNameEditing) {
+                    accountDisplayName.classList = ""
+                    accountDisplayNameEdit.classList = accountDisplayNameEditClassList + " hidden"
+                    accountDisplayName.innerText = accountDisplayNameEdit.value
+                    editIconOk.classList = "svg-icon hidden"
+                    editIcon.classList = "svg-icon"
+                    accountNameEditing = false
+
+                    edgeFunction("update-displayname", "PUT", { newDisplayName: accountDisplayNameEdit.value })
+                } else {
+                    accountDisplayName.classList = "hidden"
+                    accountDisplayNameEdit.classList = accountDisplayNameEditClassList
+                    accountDisplayNameEdit.value = accountDisplayName.innerText
+                    editIconOk.classList = "svg-icon"
+                    editIcon.classList = "svg-icon hidden"
+                    accountNameEditing = true
+                }
+            })
         })
 
-        let accountNameEditing = false
-
-        accountEditNameButton.addEventListener("click", () => {
-            if (accountNameEditing) {
-                accountDisplayName.classList = ""
-                accountDisplayNameEdit.classList = accountDisplayNameEditClassList + " hidden"
-                accountDisplayName.innerText = accountDisplayNameEdit.value
-                editIconOk.classList = "svg-icon hidden"
-                editIcon.classList = "svg-icon"
-                accountNameEditing = false
-
-                edgeFunction("update-displayname", "PUT", { newDisplayName: accountDisplayNameEdit.value })
-            } else {
-                accountDisplayName.classList = "hidden"
-                accountDisplayNameEdit.classList = accountDisplayNameEditClassList
-                accountDisplayNameEdit.value = accountDisplayName.innerText
-                editIconOk.classList = "svg-icon"
-                editIcon.classList = "svg-icon hidden"
-                accountNameEditing = true
-            }
-        })
-    })
-</script>
-</head>
-
-<body>
+   
     <div class="popup account-popup" id="account-popup" tabindex="0">
         <div class="popup-element">
             <div class="display-flex">
@@ -339,7 +338,19 @@
         </div>
         <div id="team-list">
         </div>
-    </div>
+    </div>*/
+
+    //aggiungi class="init-body"
+    </script>
+</head>
+
+<body >
+    
+    <div><span>
+            sto ancora lavorando sulla pagina principale. interazioni: </span><a
+            href="/interazioni/">https://fantaledjon.github.io/interazioni</a></div>
+     
+
 </body>
 
 </html>
