@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>FantaLedjon</title>
+    <title>Interazioni - FantaLedjon</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -19,12 +19,13 @@
     <meta name="apple-mobile-web-app-title" content="FantaLedjon">
 
     <link rel="apple-touch-icon" href="/icon-180.png">
-    
+
     <meta name="color-scheme" content="dark">
     <script src="/main.js"></script>
     <script>
         addEventListener("DOMContentLoaded", async () => {
             const interactionsContainer = document.getElementById("interactions-container")
+            const modificaButton = document.getElementById("form-edit")
             const okButton = document.getElementById("form-ok")
 
             const accountDisplayNameEditClassList = accountDisplayNameEdit.classList.toString()
@@ -44,60 +45,53 @@
 
             token = loginTokenCookie.value
 
-            const [user, interactions, team, liveInteractions] = await Promise.all([
+            const [user, interactions, team, liveInteractions, teams] = await Promise.all([
                 edgeFunction("get-user", "GET"),
                 edgeFunction("get-interactions", "GET"),
                 edgeFunction("get-team", "GET"),
-                edgeFunction("get-live-interactions", "GET")
+                edgeFunction("get-live-interactions", "GET"),
+                edgeFunction("get-teams", "GET")
             ])
 
-            if (user?.error) {
+            if (user.error) {
                 await cookieStore.delete("login_token")
-                goToPathWithPrev("/login")
+                goToPathWithPrev("/login")    //                    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! to do-- aggiungi popup a non admin
                 return
+            }
+
+            if (!user.admin) {
+                modificaButton.remove()
             }
 
             document.body.classList = ""
 
             accountDisplayName.innerText = user.displayName
             accountUsername.innerText = "@" + user.username
-            squadraLabel.innerText = team.team_name
+            accountSquadraLink.href = `/squadre#${team.team_id}`
+            accountSquadraLabel.innerText = team.team_name
 
-            function getProfEntries(liveMap, profId) {
-                if (!liveMap || typeof liveMap !== "object" || Array.isArray(liveMap)) return []
-                const raw = liveMap[profId]
-                if (Array.isArray(raw)) return raw
-                if (raw && Array.isArray(raw.live_interactions)) return raw.live_interactions
-                if (raw && Array.isArray(raw.interactions)) return raw.interactions
-                return []
-            }
 
             function buildInitialState(profList, liveMap) {
                 const state = {}
                 for (const prof of profList) {
-                    if (!prof?.id) continue
-                    const profId = String(prof.id)
-                    state[profId] = { 1: 0, 2: 0, 3: 0, 4: 0 }
+                    state[prof.id] = { 1: 0, 2: 0, 3: 0, 4: 0 }
 
-                    const entries = getProfEntries(liveMap, profId)
+                    const entries = liveMap[prof.id]
                     for (const item of entries) {
-                        const rarity = Number(item?.interaction ?? item?.iteraction)
+                        const rarity = item.interaction
                         if (rarity >= 1 && rarity <= 4) {
-                            state[profId][rarity] = (state[profId][rarity] ?? 0) + Number(item?.count ?? 1)
+                            state[prof.id][rarity] = state[prof.id][rarity] + item.count
                         }
                     }
                 }
 
-                if (liveMap && typeof liveMap === "object" && !Array.isArray(liveMap)) {
-                    for (const [profId, raw] of Object.entries(liveMap)) {
-                        if (state[profId]) continue
-                        state[profId] = { 1: 0, 2: 0, 3: 0, 4: 0 }
-                        const entries = getProfEntries(liveMap, profId)
-                        for (const item of entries) {
-                            const rarity = Number(item?.interaction ?? item?.iteraction)
-                            if (rarity >= 1 && rarity <= 4) {
-                                state[profId][rarity] = (state[profId][rarity] ?? 0) + Number(item?.count ?? 1)
-                            }
+                for (const [profId, raw] of Object.entries(liveMap)) {
+                    state[profId] = { 1: 0, 2: 0, 3: 0, 4: 0 }
+                    const entries = liveMap[profId]
+                    for (const item of entries) {
+                        const rarity = item.interaction
+                        if (rarity >= 1 && rarity <= 4) {
+                            state[profId][rarity] = state[profId][rarity] + item.count
                         }
                     }
                 }
@@ -105,18 +99,31 @@
                 return state
             }
 
+            function getTeamForInteraction(teamsList, profId, rarityIndex) {
+                for (const t of teamsList) {
+                    if (!t.selected_interactions) continue
+                    const found = t.selected_interactions.some(
+                        (sel) => sel.prof_id === profId && sel.interaction === rarityIndex
+                    )
+                    if (found) {
+                        return t
+                    }
+                }
+                return null
+            }
+
             function toSupabaseRows(countsByProf) {
                 return Object.entries(countsByProf).map(([prof_id, tiers]) => ({
                     prof_id,
                     interactions: [1, 2, 3, 4].map((interaction) => ({
                         interaction,
-                        count: Number(tiers?.[interaction] ?? 0)
+                        count: tiers[interaction]
                     }))
                 }))
             }
 
             const initialCounts = buildInitialState(
-                Array.isArray(interactions) ? interactions : [],
+                interactions,
                 liveInteractions
             )
 
@@ -125,43 +132,67 @@
             }
 
 
+
             const raritaInterazioni = ["comune", "rara", "epica", "leggendaria"]
 
-                ; (Array.isArray(interactions) ? interactions : []).forEach((prof) => {
-                    const profId = prof?.id !== undefined && prof?.id !== null && prof?.id !== ""
-                        ? String(prof.id)
-                        : null
+                ; (interactions).forEach((prof) => {
+                    const profId = prof.id
 
-                    if (profId && !updatedInteractions[profId]) {
-                        updatedInteractions[profId] = { 1: 0, 2: 0, 3: 0, 4: 0 }
-                    }
+                    updatedInteractions[profId] = { 1: 0, 2: 0, 3: 0, 4: 0 }
 
                     const profRow = document.createElement("tr")
 
                     const profNome = document.createElement("td")
-                    profNome.innerText = prof.nome ?? ""
+                    profNome.innerText = prof.nome
                     profRow.appendChild(profNome)
 
-                    const profList = Array.isArray(prof.interactions) ? prof.interactions : []
+                    const profList = prof.interactions
 
                     raritaInterazioni.forEach((rarityName, index) => {
                         const interaction = profList[index] || { nome: "", punti: 0 }
                         const rarityIndex = index + 1
-                        const initialValue = profId ? (initialCounts[profId]?.[rarityIndex] ?? 0) : 0
-                        const count = Math.max(0, Number(initialValue) || 0)
+                        const initialValue = initialCounts[profId][rarityIndex]
+                        const count = initialValue
 
                         const profInter = document.createElement("td")
                         profInter.className = `interazione-${rarityName}`
-                        profInter.classList.toggle("td-selected", count !== 0)
+                        profInter.classList.toggle("selected", count !== 0)
 
                         const profInterDiv = document.createElement("div")
                         profInterDiv.className = "interaction-div"
 
+                        const profInterRow = document.createElement("div")
+
+                        profInterRow.className = "interaction-row"
+
                         const profInterNome = document.createElement("span")
                         const profInterPunti = document.createElement("span")
-                        profInterNome.innerText = interaction.nome ?? ""
-                        profInterPunti.innerHTML = `<b class="punti-interazione-${rarityName}">${interaction.punti ?? 0}</b> punt${interaction.punti == 1 ? "o" : "i"}`
+
+                        const profInterX = document.createElement("span")
+
+                        const profInterTeam = document.createElement("a")
+
+
+                        profInterNome.innerText = interaction.nome
+                        profInterPunti.innerHTML = `<b class="punti-interazione-${rarityName}">${interaction.punti}</b> punt${interaction.punti == 1 ? "o" : "i"}`
                         profInterPunti.className = `interaction-punti`
+
+                        profInterX.innerText = "x"
+                        profInterX.classList = "small-text"
+
+
+                        const matchedTeam = getTeamForInteraction(teams, profId, rarityIndex)
+                        const profInterTeamName = document.createElement("span")
+
+                        profInterTeamName.className = "small-text"
+
+                        if (matchedTeam) {
+                            profInterTeam.href = `/squadre#${matchedTeam.team_id}`
+                            profInterTeam.className = "team-element"
+                            profInterTeamName.innerText = matchedTeam.team_name
+
+                            profInterTeam.appendChild(profInterTeamName)
+                        }
 
                         const stepper = document.createElement("div")
                         stepper.className = "interaction-stepper"
@@ -173,8 +204,11 @@
                         stepper.appendChild(countSpan)
 
                         profInterDiv.appendChild(profInterNome)
-                        profInterDiv.appendChild(profInterPunti)
-                        profInterDiv.appendChild(stepper)
+                        profInterDiv.appendChild(profInterRow)
+                        profInterRow.appendChild(profInterPunti)
+                        profInterRow.appendChild(profInterX)
+                        profInterRow.appendChild(stepper)
+                        if (matchedTeam) profInterRow.appendChild(profInterTeam)
                         profInter.appendChild(profInterDiv)
 
                         profRow.appendChild(profInter)
@@ -183,9 +217,8 @@
                     interactionsContainer.appendChild(profRow)
                 })
 
-            okButton.addEventListener("click", async () => {
-                goToPrevPage()
-            })
+            modificaButton.addEventListener("click", () => { goToPathWithPrev("/seleziona_interazioni") })
+            okButton.addEventListener("click", goToPrevPage)
         })
     </script>
 </head>
@@ -193,41 +226,46 @@
 <body class="init-body">
     <div id="edge-error-log" class="hidden" role="alert"></div>
     <div class="popup account-popup" id="account-popup" tabindex="0">
-        <div class="popup-element">
-            <div class="display-flex">
-                <div class="icon-div big-icon-left">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="svg-icon">
-                        <path
-                            d="M8 9C9.38071 9 10.5 7.88071 10.5 6.5C10.5 5.11929 9.38071 4 8 4C6.61929 4 5.5 5.11929 5.5 6.5C5.5 7.88071 6.61929 9 8 9Z" />
-                        <path fill-rule="evenodd" clip-rule="evenodd"
-                            d="M8 16C12.4183 16 16 12.4183 16 8C16 3.58172 12.4183 0 8 0C3.58172 0 0 3.58172 0 8C0 12.4183 3.58172 16 8 16ZM6 10C4.80291 10 3.76957 10.7012 3.28827 11.7152C2.48151 10.6934 2 9.40294 2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8C14 9.40294 13.5185 10.6934 12.7117 11.7152C12.2304 10.7012 11.1971 10 10 10H6Z" />
-                    </svg>
-                </div>
-                <div>
-                    <div class="display-flex">
-                        <div id="account-displayname"></div>
-                        <input type="text" id="account-displayname-edit" class="input-edit" maxlength="20">
-                        <button class="icon-button inline-margin" id="account-edit-name-button">
-                            <svg class="svg-icon" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" id="edit-icon">
-                                <path d="M8.29289 3.70711L1 11V15H5L12.2929 7.70711L8.29289 3.70711Z" />
-                                <path
-                                    d="M9.70711 2.29289L13.7071 6.29289L15.1716 4.82843C15.702 4.29799 16 3.57857 16 2.82843C16 1.26633 14.7337 0 13.1716 0C12.4214 0 11.702 0.297995 11.1716 0.828428L9.70711 2.29289Z" />
-                            </svg>
-                            <svg class="svg-icon hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
-                                id="edit-icon-ok">
-                                <path
-                                    d="m10 19l.14-.14A2.97 2.97 0 0 1 8 16a3 3 0 0 1 3-3c1.36 0 2.5.9 2.86 2.14L20 9V7l-4-4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6zM4 5h10v4H4zm16.04 7.13c-.14 0-.28.06-.39.17l-1 1l2.05 2.05l1-1c.22-.21.22-.56 0-.77l-1.28-1.28a.53.53 0 0 0-.38-.17m-1.97 1.75L12 19.94V22h2.06l6.06-6.07z" />
-                            </svg>
-                        </button>
+        <div class="popup account-popup" id="account-popup" tabindex="0">
+            <div class="popup-element">
+                <div class="popup-padded display-flex">
+                    <div class="icon-div big-icon-left">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="svg-icon">
+                            <path
+                                d="M8 9C9.38071 9 10.5 7.88071 10.5 6.5C10.5 5.11929 9.38071 4 8 4C6.61929 4 5.5 5.11929 5.5 6.5C5.5 7.88071 6.61929 9 8 9Z" />
+                            <path fill-rule="evenodd" clip-rule="evenodd"
+                                d="M8 16C12.4183 16 16 12.4183 16 8C16 3.58172 12.4183 0 8 0C3.58172 0 0 3.58172 0 8C0 12.4183 3.58172 16 8 16ZM6 10C4.80291 10 3.76957 10.7012 3.28827 11.7152C2.48151 10.6934 2 9.40294 2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8C14 9.40294 13.5185 10.6934 12.7117 11.7152C12.2304 10.7012 11.1971 10 10 10H6Z" />
+                        </svg>
                     </div>
-                    <div id="account-username" class="small-text"></div>
+                    <div>
+                        <div class="display-flex">
+                            <div id="account-displayname"></div>
+                            <input type="text" id="account-displayname-edit" class="input-edit" maxlength="10">
+                            <button class="icon-button inline-margin" id="account-edit-name-button">
+                                <svg class="svg-icon" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"
+                                    id="edit-icon">
+                                    <path d="M8.29289 3.70711L1 11V15H5L12.2929 7.70711L8.29289 3.70711Z" />
+                                    <path
+                                        d="M9.70711 2.29289L13.7071 6.29289L15.1716 4.82843C15.702 4.29799 16 3.57857 16 2.82843C16 1.26633 14.7337 0 13.1716 0C12.4214 0 11.702 0.297995 11.1716 0.828428L9.70711 2.29289Z" />
+                                </svg>
+                                <svg class="svg-icon hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                                    id="edit-icon-ok">
+                                    <path
+                                        d="m10 19l.14-.14A2.97 2.97 0 0 1 8 16a3 3 0 0 1 3-3c1.36 0 2.5.9 2.86 2.14L20 9V7l-4-4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6zM4 5h10v4H4zm16.04 7.13c-.14 0-.28.06-.39.17l-1 1l2.05 2.05l1-1c.22-.21.22-.56 0-.77l-1.28-1.28a.53.53 0 0 0-.38-.17m-1.97 1.75L12 19.94V22h2.06l6.06-6.07z" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div id="account-username" class="small-text"></div>
+                    </div>
                 </div>
+                <div class="popup-padded">
+                    <span>Squadra: </span>
+                    <a id="account-squadra-link" class="team-element">
+                        <span id="account-squadra-label" class="small-text"></span>
+                    </a>
+                </div>
+                <button id="log-out">Esci</button>
             </div>
-            <div>
-                <span>Squadra: </span>
-                <span class="small-text" id="squadra-label"></span>
-            </div>
-            <button id="log-out">Esci</button>
         </div>
     </div>
     <button id="account-button">
@@ -238,9 +276,11 @@
                 d="M8 16C12.4183 16 16 12.4183 16 8C16 3.58172 12.4183 0 8 0C3.58172 0 0 3.58172 0 8C0 12.4183 3.58172 16 8 16ZM6 10C4.80291 10 3.76957 10.7012 3.28827 11.7152C2.48151 10.6934 2 9.40294 2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8C14 9.40294 13.5185 10.6934 12.7117 11.7152C12.2304 10.7012 11.1971 10 10 10H6Z" />
         </svg>
     </button>
-
     <div class="form-page-buttons">
-        <button id="form-ok" class="form-save-button">
+        <button id="form-edit" class="form-button">
+            Modifica
+        </button>
+        <button id="form-ok" class="form-button">
             Ok
         </button>
     </div>

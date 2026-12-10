@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>FantaLedjon</title>
+    <title>Interazioni - FantaLedjon</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -19,7 +19,7 @@
     <meta name="apple-mobile-web-app-title" content="FantaLedjon">
 
     <link rel="apple-touch-icon" href="/icon-180.png">
-    
+
     <meta name="color-scheme" content="dark">
     <script src="/main.js"></script>
     <script>
@@ -45,64 +45,54 @@
 
             token = loginTokenCookie.value
 
-            const [user, interactions, team, liveInteractions] = await Promise.all([
+            const [user, interactions, team, liveInteractions, teams] = await Promise.all([
                 edgeFunction("get-user", "GET"),
                 edgeFunction("get-interactions", "GET"),
                 edgeFunction("get-team", "GET"),
-                edgeFunction("get-live-interactions", "GET")
+                edgeFunction("get-live-interactions", "GET"),
+                edgeFunction("get-teams", "GET")
             ])
 
-            if (user?.error) {
+            if (user.error) {
                 await cookieStore.delete("login_token")
-                goToPathWithPrev("/login")    //                    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! to do-- aggiungi popup a non admin
+                goToPathWithPrev("/login")
                 return
             }
 
-            if (!user?.admin) {
-                goToPrevPage()
+            if (!user.admin) {
+                location = "/interazioni"
                 return
             }
 
             document.body.classList = ""
 
-            accountDisplayName.innerText = user.displayName ?? ""
-            accountUsername.innerText = "@" + (user.username ?? "")
+            accountDisplayName.innerText = user.displayName
+            accountUsername.innerText = "@" + user.username
+            accountSquadraLink.href = `/squadre#${team.team_id}`
+            accountSquadraLabel.innerText = team.team_name
 
-            function getProfEntries(liveMap, profId) {
-                if (!liveMap || typeof liveMap !== "object" || Array.isArray(liveMap)) return []
-                const raw = liveMap[profId]
-                if (Array.isArray(raw)) return raw
-                if (raw && Array.isArray(raw.live_interactions)) return raw.live_interactions
-                if (raw && Array.isArray(raw.interactions)) return raw.interactions
-                return []
-            }
 
             function buildInitialState(profList, liveMap) {
                 const state = {}
                 for (const prof of profList) {
-                    if (!prof?.id) continue
-                    const profId = String(prof.id)
-                    state[profId] = { 1: 0, 2: 0, 3: 0, 4: 0 }
+                    state[prof.id] = { 1: 0, 2: 0, 3: 0, 4: 0 }
 
-                    const entries = getProfEntries(liveMap, profId)
+                    const entries = liveMap[prof.id]
                     for (const item of entries) {
-                        const rarity = Number(item?.interaction ?? item?.iteraction)
+                        const rarity = item.interaction
                         if (rarity >= 1 && rarity <= 4) {
-                            state[profId][rarity] = (state[profId][rarity] ?? 0) + Number(item?.count ?? 1)
+                            state[prof.id][rarity] = state[prof.id][rarity] + item.count
                         }
                     }
                 }
 
-                if (liveMap && typeof liveMap === "object" && !Array.isArray(liveMap)) {
-                    for (const [profId, raw] of Object.entries(liveMap)) {
-                        if (state[profId]) continue
-                        state[profId] = { 1: 0, 2: 0, 3: 0, 4: 0 }
-                        const entries = getProfEntries(liveMap, profId)
-                        for (const item of entries) {
-                            const rarity = Number(item?.interaction ?? item?.iteraction)
-                            if (rarity >= 1 && rarity <= 4) {
-                                state[profId][rarity] = (state[profId][rarity] ?? 0) + Number(item?.count ?? 1)
-                            }
+                for (const [profId, raw] of Object.entries(liveMap)) {
+                    state[profId] = { 1: 0, 2: 0, 3: 0, 4: 0 }
+                    const entries = liveMap[profId]
+                    for (const item of entries) {
+                        const rarity = item.interaction
+                        if (rarity >= 1 && rarity <= 4) {
+                            state[profId][rarity] = state[profId][rarity] + item.count
                         }
                     }
                 }
@@ -110,18 +100,31 @@
                 return state
             }
 
+            function getTeamForInteraction(teamsList, profId, rarityIndex) {
+                for (const t of teamsList) {
+                    if (!t.selected_interactions) continue
+                    const found = t.selected_interactions.some(
+                        (sel) => sel.prof_id === profId && sel.interaction === rarityIndex
+                    )
+                    if (found) {
+                        return t
+                    }
+                }
+                return null
+            }
+
             function toSupabaseRows(countsByProf) {
                 return Object.entries(countsByProf).map(([prof_id, tiers]) => ({
                     prof_id,
                     interactions: [1, 2, 3, 4].map((interaction) => ({
                         interaction,
-                        count: Number(tiers?.[interaction] ?? 0)
+                        count: tiers[interaction]
                     }))
                 }))
             }
 
             const initialCounts = buildInitialState(
-                Array.isArray(interactions) ? interactions : [],
+                interactions,
                 liveInteractions
             )
 
@@ -133,27 +136,23 @@
 
             const raritaInterazioni = ["comune", "rara", "epica", "leggendaria"]
 
-                ; (Array.isArray(interactions) ? interactions : []).forEach((prof) => {
-                    const profId = prof?.id !== undefined && prof?.id !== null && prof?.id !== ""
-                        ? String(prof.id)
-                        : null
+                ; (interactions).forEach((prof) => {
+                    const profId = prof.id
 
-                    if (profId && !updatedInteractions[profId]) {
-                        updatedInteractions[profId] = { 1: 0, 2: 0, 3: 0, 4: 0 }
-                    }
+                    updatedInteractions[profId] = { 1: 0, 2: 0, 3: 0, 4: 0 }
 
                     const profRow = document.createElement("tr")
 
                     const profNome = document.createElement("td")
-                    profNome.innerText = prof.nome ?? ""
+                    profNome.innerText = prof.nome
                     profRow.appendChild(profNome)
 
-                    const profList = Array.isArray(prof.interactions) ? prof.interactions : []
+                    const profList = prof.interactions
 
                     raritaInterazioni.forEach((rarityName, index) => {
                         const interaction = profList[index] || { nome: "", punti: 0 }
                         const rarityIndex = index + 1
-                        const initialValue = profId ? (initialCounts[profId]?.[rarityIndex] ?? 0) : 0
+                        const initialValue = initialCounts[profId][rarityIndex]
                         let count = initialValue
 
                         const profInter = document.createElement("td")
@@ -162,11 +161,38 @@
                         const profInterDiv = document.createElement("div")
                         profInterDiv.className = "interaction-div"
 
+                        const profInterRow = document.createElement("div")
+
+                        profInterRow.className = "interaction-row"
+
                         const profInterNome = document.createElement("span")
                         const profInterPunti = document.createElement("span")
-                        profInterNome.innerText = interaction.nome ?? ""
-                        profInterPunti.innerHTML = `<b class="punti-interazione-${rarityName}">${interaction.punti ?? 0}</b> punt${interaction.punti == 1 ? "o" : "i"}`
+
+                        const profInterX = document.createElement("span")
+
+                        const profInterTeam = document.createElement("a")
+
+
+                        profInterNome.innerText = interaction.nome
+                        profInterPunti.innerHTML = `<b class="punti-interazione-${rarityName}">${interaction.punti}</b> punt${interaction.punti == 1 ? "o" : "i"}`
                         profInterPunti.className = `interaction-punti`
+
+                        profInterX.innerText = "x"
+                        profInterX.classList = "small-text"
+
+
+                        const matchedTeam = getTeamForInteraction(teams, profId, rarityIndex)
+                        const profInterTeamName = document.createElement("span")
+
+                        profInterTeamName.className = "small-text"
+
+                        if (matchedTeam) {
+                            profInterTeam.href = `/squadre#${matchedTeam.team_id}`
+                            profInterTeam.className = "team-element"
+                            profInterTeamName.innerText = matchedTeam.team_name
+
+                            profInterTeam.appendChild(profInterTeamName)
+                        }
 
                         const stepper = document.createElement("div")
                         stepper.className = "interaction-stepper"
@@ -186,12 +212,10 @@
                         plusBtn.innerText = "+"
 
                         function syncValue(nextCount) {
-                            count = Math.max(0, Number(nextCount) || 0)
-                            if (profId) {
-                                updatedInteractions[profId][rarityIndex] = count
-                            }
+                            count = Math.max(0, nextCount) || 0
+                            updatedInteractions[profId][rarityIndex] = count
                             countSpan.innerText = count
-                            profInter.classList.toggle("td-selected", count !== 0)
+                            profInter.classList.toggle("selected", count !== 0)
                         }
 
                         minusBtn.addEventListener("click", () => {
@@ -203,7 +227,7 @@
                         })
 
                         resetCallbacks.push(() => {
-                            const baseCount = profId ? (initialCounts[profId]?.[rarityIndex] ?? 0) : 0
+                            const baseCount = initialCounts[profId][rarityIndex]
                             syncValue(baseCount)
                         })
 
@@ -214,8 +238,11 @@
                         stepper.appendChild(plusBtn)
 
                         profInterDiv.appendChild(profInterNome)
-                        profInterDiv.appendChild(profInterPunti)
-                        profInterDiv.appendChild(stepper)
+                        profInterDiv.appendChild(profInterRow)
+                        profInterRow.appendChild(profInterPunti)
+                        profInterRow.appendChild(profInterX)
+                        profInterRow.appendChild(stepper)
+                        if (matchedTeam) profInterRow.appendChild(profInterTeam)
                         profInter.appendChild(profInterDiv)
 
                         profRow.appendChild(profInter)
@@ -254,7 +281,7 @@
                     <div>
                         <div class="display-flex">
                             <div id="account-displayname"></div>
-                            <input type="text" id="account-displayname-edit" class="input-edit" maxlength="20">
+                            <input type="text" id="account-displayname-edit" class="input-edit" maxlength="10">
                             <button class="icon-button inline-margin" id="account-edit-name-button">
                                 <svg class="svg-icon" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"
                                     id="edit-icon">
@@ -274,7 +301,9 @@
                 </div>
                 <div class="popup-padded">
                     <span>Squadra: </span>
-                    <span class="small-text" id="squadra-label"></span>
+                    <a id="account-squadra-link" class="team-element">
+                        <span id="account-squadra-label" class="small-text"></span>
+                    </a>
                 </div>
                 <button id="log-out">Esci</button>
             </div>
@@ -289,10 +318,10 @@
         </svg>
     </button>
     <div class="form-page-buttons">
-        <button id="form-save" class="form-save-button">
+        <button id="form-save" class="form-button">
             Salva
         </button>
-        <button id="form-cancel" class="form-save-button">
+        <button id="form-cancel" class="form-button">
             Annulla
         </button>
     </div>

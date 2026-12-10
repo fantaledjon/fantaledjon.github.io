@@ -4,7 +4,7 @@
   "description": "\"Led is Jon but Jon is Led\" - Ledjon",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#000000",
+  "background_color": "#161616",
   "theme_color": "#006eff",
   "orientation": "any",
   "icons": [

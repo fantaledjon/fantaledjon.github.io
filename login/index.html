@@ -19,9 +19,8 @@
     <meta name="apple-mobile-web-app-title" content="FantaLedjon">
 
     <link rel="apple-touch-icon" href="/icon-180.png">
-    
-    <meta name="color-scheme" content="dark">
 
+    <meta name="color-scheme" content="dark">
     <script>
         document.addEventListener("DOMContentLoaded", async () => {
             const supabaseUrl = "https://huylrrogzvynamyfyvaf.supabase.co/functions/v1/"
@@ -128,6 +127,10 @@
 
             passwordInput.addEventListener("input", checkCredentials)
 
+            passwordInput.addEventListener("input", () => {
+                passwordInput.value = passwordInput.value.trim()
+            })
+
             loginForm.addEventListener("submit", async (e) => {
                 e.preventDefault();
 
@@ -139,8 +142,8 @@
                 loginButton.disabled = true
 
                 const login = await edgeFunction("log-in", "POST", {
-                    username: usernameInput.value.trim(),
-                    password: passwordInput.value
+                    username: usernameInput.value.trim().toLowerCase(),
+                    password: passwordInput.value.trim()
                 }, false);
 
                 if (login.error) {
@@ -154,14 +157,14 @@
 
                 goToPrevPage()
             })
-            
+
             function goToPrevPage() {
                 const params = new URLSearchParams(location.search);
                 var prev = params.get("prev")
                 location.href = location.origin + (prev ? prev : "")
             }
 
-            
+
         })
     </script>
 </head>

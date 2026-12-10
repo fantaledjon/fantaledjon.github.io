@@ -44,7 +44,7 @@
                 edgeFunction("get-interactions", "GET")
             ])
 
-            if (user?.error) {
+            if (user.error) {
                 await cookieStore.delete("login_token")
                 goToPathWithPrev("/login")
                 return
@@ -54,108 +54,121 @@
 
             accountDisplayName.innerText = user.displayName
             accountUsername.innerText = "@" + user.username
-            if (team?.team_name !== undefined) {
-                squadraLabel.innerText = team.team_name
-            }
+            accountSquadraLink.href = `/squadre#${team.team_id}`
+            accountSquadraLabel.innerText = team.team_name
 
             const profById = new Map()
             if (Array.isArray(interactions)) {
                 for (const prof of interactions) {
-                    if (prof?.id !== undefined && prof?.id !== null) {
-                        profById.set(String(prof.id), prof)
+                    if (prof.id !== undefined && prof.id !== null) {
+                        profById.set(prof.id, prof)
                     }
                 }
             }
 
             const raritaInterazioni = ["comune", "rara", "epica", "leggendaria"]
 
-            const teamList = Array.isArray(teams) ? teams : []
+            const teamList = teams
 
             teamList.forEach((t) => {
                 const card = document.createElement("div")
-                card.className = "popup popup-padded"
+                card.className = "popup person-card"
 
                 const header = document.createElement("div")
-                header.className = "display-flex"
+                header.className = "popup-element display-flex person-title"
 
                 const title = document.createElement("h2")
-                title.innerText = t?.team_name ?? ""
+                title.innerText = t.team_name
 
-                const idBadge = document.createElement("span")
-                idBadge.className = "small-text"
-                if (t?.team_id !== undefined && t?.team_id !== null) {
-                    idBadge.innerText = `#${t.team_id}`
-                }
 
                 header.appendChild(title)
-                header.appendChild(idBadge)
                 card.appendChild(header)
+                card.appendChild(document.createElement("hr"))
 
                 const peopleSection = document.createElement("div")
                 peopleSection.className = "popup-element"
 
                 const peopleLabel = document.createElement("div")
-                peopleLabel.className = "small-text"
-                peopleLabel.innerText = "Membri"
+                peopleLabel.innerText = "Membri:"
                 peopleSection.appendChild(peopleLabel)
 
                 const peopleListEl = document.createElement("ul")
-                const peopleArr = Array.isArray(t?.people) ? t.people : []
+                const peopleArr = t.people
                 peopleArr.forEach((person) => {
                     const li = document.createElement("li")
+                    const liChild = document.createElement("div")
 
+                    liChild.className = "person-element"
                     const displayNameEl = document.createElement("div")
-                    displayNameEl.innerText = person?.display_name ?? ""
+                    displayNameEl.innerText = person.display_name
 
                     const usernameEl = document.createElement("div")
                     usernameEl.className = "small-text"
-                    usernameEl.innerText = person?.username ? "@" + person.username : ""
+                    usernameEl.innerText = "@" + person.username
 
-                    li.appendChild(displayNameEl)
-                    li.appendChild(usernameEl)
+                    liChild.appendChild(displayNameEl)
+                    liChild.appendChild(usernameEl)
+                    li.appendChild(liChild)
                     peopleListEl.appendChild(li)
                 })
                 peopleSection.appendChild(peopleListEl)
                 card.appendChild(peopleSection)
 
+                card.appendChild(document.createElement("hr"))
+
                 const interactionsSection = document.createElement("div")
                 interactionsSection.className = "popup-element"
 
                 const interactionsLabel = document.createElement("div")
-                interactionsLabel.className = "small-text"
-                interactionsLabel.innerText = "Interazioni selezionate"
+                interactionsLabel.innerText = "Rosa settimanale:"
                 interactionsSection.appendChild(interactionsLabel)
 
 
                 const raritaInterazioni = ["comune", "rara", "epica", "leggendaria"]
 
                 const interactionsListEl = document.createElement("ul")
-                const selectedArr = Array.isArray(t?.selected_interactions)
-                    ? t.selected_interactions
-                    : []
-                selectedArr.forEach((item) => {
-                    const li = document.createElement("li")
-                    const profId = item.prof_id
-                    const rarityIndex = Number(item.interaction)
-                    const prof = profById.get(profId)
-                    const profName = prof.nome
+                const selectedArr = t.selected_interactions
+                if (selectedArr) {
+                    selectedArr.forEach((item) => {
+                        const li = document.createElement("li")
+                        const profId = item.prof_id
+                        const rarityIndex = item.interaction
+                        const prof = profById.get(profId)
+                        const profName = prof.nome
 
-                    const tierObj = prof.interactions[rarityIndex - 1]
-                    const rarityLabel = raritaInterazioni[rarityIndex - 1] ?? ""
-                    const interactionName = tierObj?.nome
-                    const puntiText = tierObj?.punti !== undefined ? ` (${tierObj.punti} pt)` : ""
+                        const tierObj = prof.interactions[rarityIndex - 1]
+                        const rarityLabel = raritaInterazioni[rarityIndex - 1]
+                        const interactionName = tierObj.nome
+                        const puntiText = ` (${tierObj.punti} pt)`
 
-                    li.innerText = [profName, interactionName].filter(Boolean).join(" — ") + puntiText
+                        li.innerText = [profName, interactionName].filter(Boolean).join(" - ") + puntiText
 
-                    li.className = "punti-interazione-" + rarityLabel
+                        li.className = "punti-interazione-" + rarityLabel
 
-                    interactionsListEl.appendChild(li)
-                })
+                        interactionsListEl.appendChild(li)
+                    })
+                }
                 interactionsSection.appendChild(interactionsListEl)
                 card.appendChild(interactionsSection)
 
                 teamsContainer.appendChild(card)
             })
+
+
+            if (location.hash.startsWith("#")) {
+                const selected = Number(location.hash.substring(1))
+
+                if (selected >= 1 && selected <= 4) {
+                    var selectedTeamEl = teamsContainer.childNodes[selected - 1]
+                    scrollIntoViewWithOffset(selectedTeamEl, 10)
+
+                    selectedTeamEl.classList.toggle("hash-highlight", true)
+
+                    setTimeout(() => {
+                        selectedTeamEl.classList.toggle("hash-highlight", false)
+                    }, 3000)
+                }
+            }
         })
     </script>
 </head>
@@ -176,7 +189,7 @@
                 <div>
                     <div class="display-flex">
                         <div id="account-displayname"></div>
-                        <input type="text" id="account-displayname-edit" class="input-edit" maxlength="20">
+                        <input type="text" id="account-displayname-edit" class="input-edit" maxlength="10">
                         <button class="icon-button inline-margin" id="account-edit-name-button">
                             <svg class="svg-icon" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" id="edit-icon">
                                 <path d="M8.29289 3.70711L1 11V15H5L12.2929 7.70711L8.29289 3.70711Z" />
@@ -195,7 +208,9 @@
             </div>
             <div>
                 <span>Squadra: </span>
-                <span class="small-text" id="squadra-label"></span>
+                <a id="account-squadra-link" class="team-element">
+                    <span id="account-squadra-label" class="small-text"></span>
+                </a>
             </div>
             <button id="log-out">Esci</button>
         </div>

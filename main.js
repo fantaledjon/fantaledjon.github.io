@@ -129,6 +129,16 @@ function checkAccountPopup() {
 }
 
 
+function scrollIntoViewWithOffset(element, offset) {
+    window.scrollTo({
+        behavior: 'smooth',
+        top:
+            element.getBoundingClientRect().top -
+            document.body.getBoundingClientRect().top -
+            offset,
+    })
+}
+
 var accountButton
 var accountPopup
 var accountDisplayName
@@ -138,7 +148,8 @@ var accountEditNameButton
 var editIcon
 var editIconOk
 var logOut
-var squadraLabel
+var accountSquadraLabel
+var accountSquadraLink
 var edgeErrorLog
 
 addEventListener("DOMContentLoaded", () => {
@@ -151,7 +162,8 @@ addEventListener("DOMContentLoaded", () => {
     editIcon = document.getElementById("edit-icon")
     editIconOk = document.getElementById("edit-icon-ok")
     logOut = document.getElementById("log-out")
-    squadraLabel = document.getElementById("squadra-label")
+    accountSquadraLabel = document.getElementById("account-squadra-label")
+    accountSquadraLink = document.getElementById("account-squadra-link")
     edgeErrorLog = document.getElementById("edge-error-log")
 
     accountPopup.classList.toggle("hidden", true)
