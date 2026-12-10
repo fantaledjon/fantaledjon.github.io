@@ -1,4 +1,6 @@
 :root {
+    color-scheme: dark;
+    
     --accent-color: #006eff;
     --accent-color-active: #0099ff;
     --background-color: #161616;

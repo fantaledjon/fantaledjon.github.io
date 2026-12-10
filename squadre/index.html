@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>FantaLedjon</title>
+    <title>Squadre - FantaLedjon</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -19,186 +19,29 @@
     <meta name="apple-mobile-web-app-title" content="FantaLedjon">
 
     <link rel="apple-touch-icon" href="/icon-180.png">
-    <style>
-        #edge-error-log {
-            position: fixed;
-            top: 16px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 9999;
-            max-width: calc(100vw - 32px);
-            padding: 12px 18px;
-            border-radius: 12px;
-            background: rgba(185, 28, 28, 0.95);
-            color: #ffffff;
-            font-family: "Poppins", sans-serif;
-            font-size: 0.9rem;
-            font-weight: 500;
-            line-height: 1.4;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
-            pointer-events: none;
-            animation: edgeErrorLifecycle 5s ease forwards;
-        }
-
-        #edge-error-log.hidden {
-            display: none;
-            animation: none;
-        }
-
-        @keyframes edgeErrorLifecycle {
-            0% {
-                opacity: 0;
-                transform: translate(-50%, -10px);
-            }
-
-            10% {
-                opacity: 1;
-                transform: translate(-50%, 0);
-            }
-
-            80% {
-                opacity: 1;
-                transform: translate(-50%, 0);
-            }
-
-            100% {
-                opacity: 0;
-                transform: translate(-50%, -8px);
-            }
-        }
-    </style>
+    <script src="/main.js"></script>
     <script>
         addEventListener("DOMContentLoaded", async () => {
-            const accountButton = document.getElementById("account-button")
-            const accountPopup = document.getElementById("account-popup")
-            const accountDisplayName = document.getElementById("account-displayname")
-            const accountDisplayNameEdit = document.getElementById("account-displayname-edit")
-            const accountUsername = document.getElementById("account-username")
-            const accountEditNameButton = document.getElementById("account-edit-name-button")
-            const editIcon = document.getElementById("edit-icon")
-            const editIconOk = document.getElementById("edit-icon-ok")
-            const interactionsContainer = document.getElementById("interactions-container")
-            const salvaButton = document.getElementById("form-save")
-            const annullaButton = document.getElementById("form-cancel")
-            const edgeErrorLog = document.getElementById("edge-error-log")
+            const teamsContainer = document.getElementById("teams-container")
 
             const accountDisplayNameEditClassList = accountDisplayNameEdit.classList.toString()
             const accountPopupClassList = accountPopup.classList.toString()
             accountPopup.classList.add("hidden")
             accountDisplayNameEdit.classList.add("hidden")
 
-            let accountPopupVisible = false
-            let errorHideTimeout = null
-            const updatedInteractions = {}
-            const resetCallbacks = []
-
-            const supabaseUrl = "https://huylrrogzvynamyfyvaf.supabase.co/functions/v1/"
-            const supabaseApiKey = "sb_publishable_AKQxiJ0muIg6Y3htF9D1gg_wyU1pYbV"
-
-            function goToPathWithPrev(path) {
-                location.search = "?prev=" + encodeURIComponent(location.pathname)
-                location.pathname = path
-            }
-
-            function clearEdgeError() {
-                if (errorHideTimeout) {
-                    clearTimeout(errorHideTimeout)
-                    errorHideTimeout = null
-                }
-                if (edgeErrorLog) {
-                    edgeErrorLog.textContent = ""
-                    edgeErrorLog.classList.add("hidden")
-                }
-            }
-
-            function showEdgeError(fnName, message) {
-                const text = `Errore: ${message}`
-                console.error(`[${fnName}] ${message}`)
-                if (!edgeErrorLog) return
-
-                if (errorHideTimeout) {
-                    clearTimeout(errorHideTimeout)
-                    errorHideTimeout = null
-                }
-
-                edgeErrorLog.textContent = text
-                edgeErrorLog.classList.remove("hidden")
-                edgeErrorLog.style.animation = "none"
-                void edgeErrorLog.offsetWidth
-                edgeErrorLog.style.animation = ""
-
-                errorHideTimeout = setTimeout(() => {
-                    clearEdgeError()
-                }, 5000)
-            }
-
             const loginTokenCookie = await cookieStore.get("login_token")
             if (!loginTokenCookie) {
-                location.search = "?prev=" + encodeURIComponent(location.pathname)
-                location.pathname = "/login/"
+                goToPathWithPrev("/login")
                 return
             }
-            const token = loginTokenCookie.value
 
-            async function edgeFunction(name, method, body, enableToken = true) {
-                const options = {
-                    method,
-                    cache: "no-store",
-                    headers: {
-                        apikey: supabaseApiKey,
-                        ...(body !== undefined && { "Content-Type": "application/json" }),
-                        ...(enableToken && { token })
-                    }
-                }
-                if (body !== undefined && method !== "GET" && method !== "HEAD") {
-                    options.body = JSON.stringify(body)
-                }
+            token = loginTokenCookie.value
 
-                try {
-                    const response = await fetch(supabaseUrl + name, options)
-                    const rawText = await response.text()
-
-                    let parsed = null
-                    if (rawText) {
-                        try {
-                            parsed = JSON.parse(rawText)
-                        } catch {
-                            parsed = null
-                        }
-                    }
-
-                    const bodyError =
-                        parsed && typeof parsed === "object"
-                            ? (parsed.error || parsed.message || parsed.msg || null)
-                            : (rawText.trim() || null)
-
-                    const errMsg =
-                        bodyError ||
-                        (!response.ok ? `HTTP ${response.status} ${response.statusText}` : null)
-
-                    if (errMsg) {
-                        showEdgeError(name, errMsg)
-                        if (parsed && typeof parsed === "object") {
-                            return { ...parsed, error: parsed.error || errMsg }
-                        }
-                        return { error: errMsg }
-                    }
-
-                    clearEdgeError()
-                    return parsed
-                } catch (err) {
-                    const message = err instanceof Error ? err.message : String(err)
-                    showEdgeError(name, message)
-                    return { error: message }
-                }
-            }
-
-            const [user, interactions, team, teams, liveInteractions] = await Promise.all([
+            const [user, teams, team, interactions] = await Promise.all([
                 edgeFunction("get-user", "GET"),
-                edgeFunction("get-interactions", "GET"),
-                edgeFunction("get-team", "GET"),
                 edgeFunction("get-teams", "GET"),
-                edgeFunction("get-live-interactions", "GET")
+                edgeFunction("get-team", "GET"),
+                edgeFunction("get-interactions", "GET")
             ])
 
             if (user?.error) {
@@ -209,72 +52,110 @@
 
             document.body.classList = ""
 
-            console.log(teams)
+            accountDisplayName.innerText = user.displayName
+            accountUsername.innerText = "@" + user.username
+            if (team?.team_name !== undefined) {
+                squadraLabel.innerText = team.team_name
+            }
 
-            function checkAccountPopup() {
-                if (accountPopupVisible === true) {
-                    accountPopup.classList = accountPopupClassList + " popup-hiding"
-                    accountPopupVisible = null
-                    accountPopup.blur()
-                    setTimeout(() => {
-                        accountPopup.classList = accountPopupClassList + " hidden"
-                        accountPopupVisible = false
-                    }, 200)
-                } else if (accountPopupVisible === false) {
-                    accountPopup.classList = accountPopupClassList + " popup-showing"
-                    accountPopupVisible = null
-                    setTimeout(() => {
-                        accountPopup.classList = accountPopupClassList
-                        accountPopup.focus()
-                        accountPopupVisible = true
-                    }, 200)
+            const profById = new Map()
+            if (Array.isArray(interactions)) {
+                for (const prof of interactions) {
+                    if (prof?.id !== undefined && prof?.id !== null) {
+                        profById.set(String(prof.id), prof)
+                    }
                 }
             }
 
-            accountButton.addEventListener("click", checkAccountPopup)
-            accountPopup.addEventListener("focusout", (e) => {
-                if (!accountPopup.contains(e.relatedTarget)) checkAccountPopup()
-            })
+            const raritaInterazioni = ["comune", "rara", "epica", "leggendaria"]
 
-            let accountNameEditing = false
+            const teamList = Array.isArray(teams) ? teams : []
 
-            accountEditNameButton.addEventListener("click", async () => {
-                if (accountNameEditing) {
-                    accountDisplayName.classList = ""
-                    accountDisplayNameEdit.classList = accountDisplayNameEditClassList + " hidden"
-                    accountDisplayName.innerText = accountDisplayNameEdit.value
-                    editIconOk.classList = "svg-icon hidden"
-                    editIcon.classList = "svg-icon"
-                    accountNameEditing = false
+            teamList.forEach((t) => {
+                const card = document.createElement("div")
+                card.className = "popup popup-padded"
 
-                    await edgeFunction("update-displayname", "PUT", { newDisplayName: accountDisplayNameEdit.value })
-                } else {
-                    accountDisplayName.classList = "hidden"
-                    accountDisplayNameEdit.classList = accountDisplayNameEditClassList
-                    accountDisplayNameEdit.value = accountDisplayName.innerText
-                    editIconOk.classList = "svg-icon"
-                    editIcon.classList = "svg-icon hidden"
-                    accountNameEditing = true
+                const header = document.createElement("div")
+                header.className = "display-flex"
+
+                const title = document.createElement("h2")
+                title.innerText = t?.team_name ?? ""
+
+                const idBadge = document.createElement("span")
+                idBadge.className = "small-text"
+                if (t?.team_id !== undefined && t?.team_id !== null) {
+                    idBadge.innerText = `#${t.team_id}`
                 }
+
+                header.appendChild(title)
+                header.appendChild(idBadge)
+                card.appendChild(header)
+
+                const peopleSection = document.createElement("div")
+                peopleSection.className = "popup-element"
+
+                const peopleLabel = document.createElement("div")
+                peopleLabel.className = "small-text"
+                peopleLabel.innerText = "Membri"
+                peopleSection.appendChild(peopleLabel)
+
+                const peopleListEl = document.createElement("ul")
+                const peopleArr = Array.isArray(t?.people) ? t.people : []
+                peopleArr.forEach((person) => {
+                    const li = document.createElement("li")
+
+                    const displayNameEl = document.createElement("div")
+                    displayNameEl.innerText = person?.display_name ?? ""
+
+                    const usernameEl = document.createElement("div")
+                    usernameEl.className = "small-text"
+                    usernameEl.innerText = person?.username ? "@" + person.username : ""
+
+                    li.appendChild(displayNameEl)
+                    li.appendChild(usernameEl)
+                    peopleListEl.appendChild(li)
+                })
+                peopleSection.appendChild(peopleListEl)
+                card.appendChild(peopleSection)
+
+                const interactionsSection = document.createElement("div")
+                interactionsSection.className = "popup-element"
+
+                const interactionsLabel = document.createElement("div")
+                interactionsLabel.className = "small-text"
+                interactionsLabel.innerText = "Interazioni selezionate"
+                interactionsSection.appendChild(interactionsLabel)
+
+
+                const raritaInterazioni = ["comune", "rara", "epica", "leggendaria"]
+
+                const interactionsListEl = document.createElement("ul")
+                const selectedArr = Array.isArray(t?.selected_interactions)
+                    ? t.selected_interactions
+                    : []
+                selectedArr.forEach((item) => {
+                    const li = document.createElement("li")
+                    const profId = item.prof_id
+                    const rarityIndex = Number(item.interaction)
+                    const prof = profById.get(profId)
+                    const profName = prof.nome
+
+                    const tierObj = prof.interactions[rarityIndex - 1]
+                    const rarityLabel = raritaInterazioni[rarityIndex - 1] ?? ""
+                    const interactionName = tierObj?.nome
+                    const puntiText = tierObj?.punti !== undefined ? ` (${tierObj.punti} pt)` : ""
+
+                    li.innerText = [profName, interactionName].filter(Boolean).join(" — ") + puntiText
+
+                    li.className = "punti-interazione-" + rarityLabel
+
+                    interactionsListEl.appendChild(li)
+                })
+                interactionsSection.appendChild(interactionsListEl)
+                card.appendChild(interactionsSection)
+
+                teamsContainer.appendChild(card)
             })
-
-            function goToPrevPage() {
-                const params = new URLSearchParams(location.search);
-                var prev = params.get("prev")
-                location.href = location.origin + (prev ? prev : "")
-            }
-
-            salvaButton.addEventListener("click", async () => {
-                const rows = typeof toSupabaseRows === "function"
-                    ? toSupabaseRows(updatedInteractions)
-                    : updatedInteractions
-                const result = await edgeFunction("update-live-interactions", "PUT", { rows })
-                if (result && !result.error) {
-                    goToPrevPage()
-                }
-            })
-
-            annullaButton.addEventListener("click", goToPrevPage)
         })
     </script>
 </head>
@@ -314,8 +195,9 @@
             </div>
             <div>
                 <span>Squadra: </span>
-                <span class="small-text"></span>
+                <span class="small-text" id="squadra-label"></span>
             </div>
+            <button id="log-out">Esci</button>
         </div>
     </div>
     <button id="account-button">
@@ -326,34 +208,9 @@
                 d="M8 16C12.4183 16 16 12.4183 16 8C16 3.58172 12.4183 0 8 0C3.58172 0 0 3.58172 0 8C0 12.4183 3.58172 16 8 16ZM6 10C4.80291 10 3.76957 10.7012 3.28827 11.7152C2.48151 10.6934 2 9.40294 2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8C14 9.40294 13.5185 10.6934 12.7117 11.7152C12.2304 10.7012 11.1971 10 10 10H6Z" />
         </svg>
     </button>
-    <div class="form-page-buttons">
-        <button id="form-save" class="form-save-button">
-            Salva
-        </button>
-        <button id="form-cancel" class="form-save-button">
-            Annulla
-        </button>
-    </div>
+
     <div class="scroll-container">
-        <table id="interactions-container">
-            <tr>
-                <th>
-                    Prof
-                </th>
-                <th class="interazione-comune-row">
-                    Interazione Comune
-                </th>
-                <th class="interazione-rara-row">
-                    Interazione Rara
-                </th>
-                <th class="interazione-epica-row">
-                    Interazione Epica
-                </th>
-                <th class="interazione-leggendaria-row">
-                    Interazione Leggendaria
-                </th>
-            </tr>
-        </table>
+        <div id="teams-container"></div>
     </div>
 </body>
 

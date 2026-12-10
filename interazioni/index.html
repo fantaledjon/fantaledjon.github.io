@@ -19,6 +19,8 @@
     <meta name="apple-mobile-web-app-title" content="FantaLedjon">
 
     <link rel="apple-touch-icon" href="/icon-180.png">
+    
+    <meta name="color-scheme" content="dark">
     <script src="/main.js"></script>
     <script>
         addEventListener("DOMContentLoaded", async () => {
@@ -146,10 +148,11 @@
                         const interaction = profList[index] || { nome: "", punti: 0 }
                         const rarityIndex = index + 1
                         const initialValue = profId ? (initialCounts[profId]?.[rarityIndex] ?? 0) : 0
-                        let count = initialValue
+                        const count = Math.max(0, Number(initialValue) || 0)
 
                         const profInter = document.createElement("td")
                         profInter.className = `interazione-${rarityName}`
+                        profInter.classList.toggle("td-selected", count !== 0)
 
                         const profInterDiv = document.createElement("div")
                         profInterDiv.className = "interaction-div"
@@ -163,47 +166,11 @@
                         const stepper = document.createElement("div")
                         stepper.className = "interaction-stepper"
 
-                        const minusBtn = document.createElement("button")
-                        minusBtn.type = "button"
-                        minusBtn.className = "stepper-btn"
-                        minusBtn.innerText = "-"
-
                         const countSpan = document.createElement("span")
                         countSpan.className = "stepper-value"
                         countSpan.innerText = count
 
-                        const plusBtn = document.createElement("button")
-                        plusBtn.type = "button"
-                        plusBtn.className = "stepper-btn"
-                        plusBtn.innerText = "+"
-
-                        function syncValue(nextCount) {
-                            count = Math.max(0, Number(nextCount) || 0)
-                            if (profId) {
-                                updatedInteractions[profId][rarityIndex] = count
-                            }
-                            countSpan.innerText = count
-                            profInter.classList.toggle("td-selected", count !== 0)
-                        }
-
-                        minusBtn.addEventListener("click", () => {
-                            syncValue(count - 1)
-                        })
-
-                        plusBtn.addEventListener("click", () => {
-                            syncValue(count + 1)
-                        })
-
-                        resetCallbacks.push(() => {
-                            const baseCount = profId ? (initialCounts[profId]?.[rarityIndex] ?? 0) : 0
-                            syncValue(baseCount)
-                        })
-
-                        syncValue(count)
-
-                        stepper.appendChild(minusBtn)
                         stepper.appendChild(countSpan)
-                        stepper.appendChild(plusBtn)
 
                         profInterDiv.appendChild(profInterNome)
                         profInterDiv.appendChild(profInterPunti)
