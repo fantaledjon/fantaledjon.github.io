@@ -24,6 +24,8 @@
         addEventListener("DOMContentLoaded", async () => {
             const teamsContainer = document.getElementById("teams-container")
 
+            const modificaButton = document.getElementById("form-edit")
+
             const accountDisplayNameEditClassList = accountDisplayNameEdit.classList.toString()
             const accountPopupClassList = accountPopup.classList.toString()
             accountPopup.classList.add("hidden")
@@ -49,6 +51,11 @@
                 goToPathWithPrev("/login")
                 return
             }
+
+            if (!user.admin) {
+                modificaButton.remove()
+            }
+
 
             document.body.classList = ""
 
@@ -155,6 +162,8 @@
             })
 
 
+            modificaButton.addEventListener("click", () => { goToPathWithPrev("/asta") })
+
             if (location.hash.startsWith("#")) {
                 const selected = Number(location.hash.substring(1))
 
@@ -223,6 +232,11 @@
                 d="M8 16C12.4183 16 16 12.4183 16 8C16 3.58172 12.4183 0 8 0C3.58172 0 0 3.58172 0 8C0 12.4183 3.58172 16 8 16ZM6 10C4.80291 10 3.76957 10.7012 3.28827 11.7152C2.48151 10.6934 2 9.40294 2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8C14 9.40294 13.5185 10.6934 12.7117 11.7152C12.2304 10.7012 11.1971 10 10 10H6Z" />
         </svg>
     </button>
+    <div class="form-page-buttons">
+        <button id="form-edit" class="form-button">
+            Modifica
+        </button>
+    </div>
 
     <div class="scroll-container">
         <div id="teams-container"></div>

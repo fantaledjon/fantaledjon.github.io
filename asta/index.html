@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Seleziona Interazioni - FantaLedjon</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap"
+        rel="stylesheet">
+    <link href="/style.css" rel="stylesheet">
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="icon" href="/favicon.ico" />
+
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="FantaLedjon">
+
+    <link rel="apple-touch-icon" href="/icon-180.png">
+    <script src="/main.js"></script>
+    <script>
+        addEventListener("DOMContentLoaded", async () => {
+            const teamsContainer = document.getElementById("teams-container")
+            const salvaButton = document.getElementById("form-save")
+            const annullaButton = document.getElementById("form-cancel")
+            const rimuoviTuttoButton = document.getElementById("form-delete")
+
+            const accountDisplayNameEditClassList = accountDisplayNameEdit.classList.toString()
+            const accountPopupClassList = accountPopup.classList.toString()
+            accountPopup.classList.add("hidden")
+            accountDisplayNameEdit.classList.add("hidden")
+
+            const loginTokenCookie = await cookieStore.get("login_token")
+            if (!loginTokenCookie) {
+                goToPathWithPrev("/login")
+                return
+            }
+
+            token = loginTokenCookie.value
+
+            const [user, teams, team, interactions] = await Promise.all([
+                edgeFunction("get-user", "GET"),
+                edgeFunction("get-teams", "GET"),
+                edgeFunction("get-team", "GET"),
+                edgeFunction("get-interactions", "GET")
+            ])
+
+            if (user.error) {
+                await cookieStore.delete("login_token")
+                goToPathWithPrev("/login")
+                return
+            }
+
+            if (!user.admin) {
+                goToPrevPage()
+                return
+            }
+
+            document.body.classList = ""
+
+            accountDisplayName.innerText = user.displayName
+            accountUsername.innerText = "@" + user.username
+            accountSquadraLink.href = `/squadre#${team.team_id}`
+            accountSquadraLabel.innerText = team.team_name
+
+            const profList = Array.isArray(interactions) ? interactions : []
+            const profById = new Map()
+            for (const prof of profList) {
+                if (prof.id !== undefined && prof.id !== null) {
+                    profById.set(prof.id, prof)
+                }
+            }
+
+            const raritaInterazioni = ["comune", "rara", "epica", "leggendaria"]
+            const selectionsByTeam = new Map()
+
+            function normalizeSelectedInteractions(rawSelected) {
+                if (Array.isArray(rawSelected)) {
+                    return rawSelected.map((item) => ({
+                        prof_id: item.prof_id !== undefined && item.prof_id !== null
+                            ? String(item.prof_id)
+                            : null,
+                        interaction: item.interaction !== undefined && item.interaction !== null
+                            ? Number(item.interaction)
+                            : null
+                    }))
+                }
+
+                if (rawSelected && typeof rawSelected === "object") {
+                    if (Array.isArray(rawSelected.selected_interactions)) {
+                        return normalizeSelectedInteractions(rawSelected.selected_interactions)
+                    }
+
+                    const entries = []
+                    for (const [key, value] of Object.entries(rawSelected)) {
+                        if (value && typeof value === "object" && !Array.isArray(value)) {
+                            const profId = value.prof_id ?? key
+                            const rarity = value.interaction ?? value.rarity ?? null
+                            entries.push({
+                                prof_id: profId !== undefined && profId !== null ? String(profId) : null,
+                                interaction: rarity !== undefined && rarity !== null ? Number(rarity) : null
+                            })
+                        } else if (value !== undefined && value !== null) {
+                            entries.push({
+                                prof_id: String(key),
+                                interaction: Number(value)
+                            })
+                        }
+                    }
+                    return entries
+                }
+
+                return []
+            }
+
+            function populateInteractionSelect(selectEl, profId, selectedRarity) {
+                selectEl.innerHTML = ""
+
+                const emptyOption = document.createElement("option")
+                emptyOption.value = ""
+                emptyOption.innerText = "Seleziona interazione"
+                selectEl.appendChild(emptyOption)
+
+                const prof = profById.get(profId)
+                const profInteractions = Array.isArray(prof?.interactions) ? prof.interactions : []
+
+                raritaInterazioni.forEach((rarityName, index) => {
+                    const rarityIndex = index + 1
+                    const interObj = profInteractions[index] || {}
+                    const option = document.createElement("option")
+                    option.value = String(rarityIndex)
+
+                    const labelParts = [
+                        interObj.nome || rarityName,
+                        rarityName
+                    ]
+                    if (interObj.punti !== undefined) {
+                        labelParts.push(`${interObj.punti} pt`)
+                    }
+                    option.innerText = labelParts.join(" - ")
+
+                    if (Number(selectedRarity) === rarityIndex) {
+                        option.selected = true
+                    }
+
+                    selectEl.appendChild(option)
+                })
+            }
+
+            function renderSlotRow(teamKey, slotIndex, slotData, slotsContainer) {
+                const row = document.createElement("div")
+                row.className = "display-flex"
+
+                const profSelect = document.createElement("select")
+                const interSelect = document.createElement("select")
+
+                const defaultEmptyOption = document.createElement("option")
+                defaultEmptyOption.value = ""
+                defaultEmptyOption.innerText = "Seleziona prof"
+                profSelect.appendChild(defaultEmptyOption)
+
+                for (const prof of profList) {
+                    if (prof.id === undefined || prof.id === null) continue
+                    const option = document.createElement("option")
+                    option.value = String(prof.id)
+                    option.innerText = prof.nome
+                    if (String(slotData.prof_id ?? "") === String(prof.id)) {
+                        option.selected = true
+                    }
+                    profSelect.appendChild(option)
+                }
+
+                populateInteractionSelect(interSelect, slotData.prof_id, slotData.interaction)
+
+                profSelect.addEventListener("change", () => {
+                    slotData.prof_id = profSelect.value || null
+                    slotData.interaction = null
+                    populateInteractionSelect(interSelect, slotData.prof_id, null)
+                })
+
+                interSelect.addEventListener("change", () => {
+                    slotData.interaction = interSelect.value ? Number(interSelect.value) : null
+                })
+
+                const removeBtn = document.createElement("button")
+                removeBtn.type = "button"
+                removeBtn.innerText = "Rimuovi"
+                removeBtn.addEventListener("click", () => {
+                    const teamSlots = selectionsByTeam.get(teamKey) || []
+                    teamSlots.splice(slotIndex, 1)
+                    renderAllSlots(teamKey, slotsContainer)
+                })
+
+                row.appendChild(profSelect)
+                row.appendChild(interSelect)
+                row.appendChild(removeBtn)
+                slotsContainer.appendChild(row)
+            }
+
+            function renderAllSlots(teamKey, slotsContainer) {
+                slotsContainer.innerHTML = ""
+                const teamSlots = selectionsByTeam.get(teamKey) || []
+                teamSlots.forEach((slotData, idx) => {
+                    renderSlotRow(teamKey, idx, slotData, slotsContainer)
+                })
+            }
+
+            const teamList = Array.isArray(teams) ? teams : []
+
+            teamList.forEach((t, teamIdx) => {
+                const teamKey = t.team_id !== undefined && t.team_id !== null
+                    ? String(t.team_id)
+                    : String(teamIdx)
+
+                const selectedInteractionsObj = t.selected_interactions
+                const initialSelections = normalizeSelectedInteractions(selectedInteractionsObj)
+
+                selectionsByTeam.set(teamKey, initialSelections)
+
+                const card = document.createElement("div")
+                card.className = "popup person-card"
+
+                const header = document.createElement("div")
+                header.className = "popup-element display-flex person-title"
+
+                const title = document.createElement("h2")
+                title.innerText = t.team_name
+
+                header.appendChild(title)
+                card.appendChild(header)
+                card.appendChild(document.createElement("hr"))
+
+                const selectionSection = document.createElement("div")
+                selectionSection.className = "popup-element"
+
+                const selectionLabel = document.createElement("div")
+                selectionLabel.innerText = "Rosa settimanale:"
+                selectionSection.appendChild(selectionLabel)
+
+                const slotsContainer = document.createElement("div")
+                slotsContainer.className = "popup-element"
+                selectionSection.appendChild(slotsContainer)
+
+                const addBtn = document.createElement("button")
+                addBtn.type = "button"
+                addBtn.innerText = "Aggiungi interazione"
+                addBtn.addEventListener("click", () => {
+                    const teamSlots = selectionsByTeam.get(teamKey) || []
+                    teamSlots.push({ prof_id: null, interaction: null })
+                    selectionsByTeam.set(teamKey, teamSlots)
+                    renderAllSlots(teamKey, slotsContainer)
+                })
+
+                selectionSection.appendChild(addBtn)
+                card.appendChild(selectionSection)
+                teamsContainer.appendChild(card)
+
+                renderAllSlots(teamKey, slotsContainer)
+            })
+
+            salvaButton.addEventListener("click", async () => {
+                const payload = teamList.map((t, teamIdx) => {
+                    const teamKey = t.team_id !== undefined && t.team_id !== null
+                        ? String(t.team_id)
+                        : String(teamIdx)
+                    const slots = selectionsByTeam.get(teamKey) || []
+                    const selected_interactions = slots
+                        .filter((s) => s.prof_id && s.interaction)
+                        .map((s) => ({
+                            prof_id: s.prof_id,
+                            interaction: Number(s.interaction)
+                        }))
+
+                    return {
+                        team_id: t.team_id,
+                        selected_interactions
+                    }
+                })
+
+                await edgeFunction("update-selected-interactions", "PUT", { teams: payload })
+
+                goToPrevPage()
+            })
+
+            annullaButton.addEventListener("click", goToPrevPage)
+            rimuoviTuttoButton.addEventListener("click", () => {
+                for (const [teamKey] of selectionsByTeam.entries()) {
+                    selectionsByTeam.set(teamKey, [])
+                }
+
+                teamsContainer.querySelectorAll(".popup-element .popup-element").forEach((slotsContainer) => {
+                    slotsContainer.innerHTML = ""
+                })
+            })
+
+            if (location.hash.startsWith("#")) {
+                const selected = Number(location.hash.substring(1))
+
+                if (selected >= 1 && selected <= 4) {
+                    var selectedTeamEl = teamsContainer.childNodes[selected - 1]
+                    scrollIntoViewWithOffset(selectedTeamEl, 10)
+
+                    selectedTeamEl.classList.toggle("hash-highlight", true)
+
+                    setTimeout(() => {
+                        selectedTeamEl.classList.toggle("hash-highlight", false)
+                    }, 3000)
+                }
+            }
+        })
+    </script>
+</head>
+
+<body class="init-body">
+    <div id="edge-error-log" class="hidden" role="alert"></div>
+    <div class="popup account-popup" id="account-popup" tabindex="0">
+        <div class="popup account-popup" id="account-popup" tabindex="0">
+            <div class="popup-element">
+                <div class="popup-padded display-flex">
+                    <div class="icon-div big-icon-left">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="svg-icon">
+                            <path
+                                d="M8 9C9.38071 9 10.5 7.88071 10.5 6.5C10.5 5.11929 9.38071 4 8 4C6.61929 4 5.5 5.11929 5.5 6.5C5.5 7.88071 6.61929 9 8 9Z" />
+                            <path fill-rule="evenodd" clip-rule="evenodd"
+                                d="M8 16C12.4183 16 16 12.4183 16 8C16 3.58172 12.4183 0 8 0C3.58172 0 0 3.58172 0 8C0 12.4183 3.58172 16 8 16ZM6 10C4.80291 10 3.76957 10.7012 3.28827 11.7152C2.48151 10.6934 2 9.40294 2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8C14 9.40294 13.5185 10.6934 12.7117 11.7152C12.2304 10.7012 11.1971 10 10 10H6Z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="display-flex">
+                            <div id="account-displayname"></div>
+                            <input type="text" id="account-displayname-edit" class="input-edit" maxlength="10">
+                            <button class="icon-button inline-margin" id="account-edit-name-button">
+                                <svg class="svg-icon" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"
+                                    id="edit-icon">
+                                    <path d="M8.29289 3.70711L1 11V15H5L12.2929 7.70711L8.29289 3.70711Z" />
+                                    <path
+                                        d="M9.70711 2.29289L13.7071 6.29289L15.1716 4.82843C15.702 4.29799 16 3.57857 16 2.82843C16 1.26633 14.7337 0 13.1716 0C12.4214 0 11.702 0.297995 11.1716 0.828428L9.70711 2.29289Z" />
+                                </svg>
+                                <svg class="svg-icon hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                                    id="edit-icon-ok">
+                                    <path
+                                        d="m10 19l.14-.14A2.97 2.97 0 0 1 8 16a3 3 0 0 1 3-3c1.36 0 2.5.9 2.86 2.14L20 9V7l-4-4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6zM4 5h10v4H4zm16.04 7.13c-.14 0-.28.06-.39.17l-1 1l2.05 2.05l1-1c.22-.21.22-.56 0-.77l-1.28-1.28a.53.53 0 0 0-.38-.17m-1.97 1.75L12 19.94V22h2.06l6.06-6.07z" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div id="account-username" class="small-text"></div>
+                    </div>
+                </div>
+                <div class="popup-padded">
+                    <span>Squadra: </span>
+                    <a id="account-squadra-link" class="team-element">
+                        <span id="account-squadra-label" class="small-text"></span>
+                    </a>
+                </div>
+                <button id="log-out">Esci</button>
+            </div>
+        </div>
+    </div>
+    <button id="account-button">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="svg-icon">
+            <path
+                d="M8 9C9.38071 9 10.5 7.88071 10.5 6.5C10.5 5.11929 9.38071 4 8 4C6.61929 4 5.5 5.11929 5.5 6.5C5.5 7.88071 6.61929 9 8 9Z" />
+            <path fill-rule="evenodd" clip-rule="evenodd"
+                d="M8 16C12.4183 16 16 12.4183 16 8C16 3.58172 12.4183 0 8 0C3.58172 0 0 3.58172 0 8C0 12.4183 3.58172 16 8 16ZM6 10C4.80291 10 3.76957 10.7012 3.28827 11.7152C2.48151 10.6934 2 9.40294 2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8C14 9.40294 13.5185 10.6934 12.7117 11.7152C12.2304 10.7012 11.1971 10 10 10H6Z" />
+        </svg>
+    </button>
+    <div class="form-page-buttons">
+        <button id="form-delete" class="form-button">
+            Rimuovi tutto
+        </button>
+        <button id="form-save" class="form-button">
+            Salva
+        </button>
+        <button id="form-cancel" class="form-button">
+            Annulla
+        </button>
+    </div>
+
+    <div class="scroll-container">
+        <div id="teams-container"></div>
+    </div>
+</body>
+
+</html>
