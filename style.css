@@ -510,26 +510,43 @@ td {
 }
 
 .hash-highlight {
+    outline: dashed 2px transparent;
+    animation: selected-fade 1.2s 0.5s steps(1, end) forwards;
+}
+
+.selected.hash-highlight {
     outline: dashed 2px var(--accent-color);
     filter: brightness(130%);
-    animation: selected-fade 2s ease 1s 1 forwards;
+    animation: selected-fade-inverted 1.2s 0.5s steps(1, end) forwards;
 }
 
 
-@keyframes selected-fade {
-    0% {
-        outline-color: var(--accent-color);
-        filter: brightness(130%);
-    }
+@keyframes selected-fade-inverted {
+  0%, 50%, 100% {
+    outline-color: var(--accent-color);
+  }
 
-    100% {
-        outline-color: transparent;
-        filter: brightness(100%);
-    }
+  25%, 75% {
+    outline-color: transparent;
+  }
+}
+
+@keyframes selected-fade {
+  0%, 50%, 100% {
+    outline-color: transparent;
+  }
+
+  25%, 75% {
+    outline-color: var(--accent-color);
+  }
 }
 
 td>.interaction-div {
     height: 100%;
+}
+
+.interaction-div>* {
+    min-height: 0
 }
 
 .interaction-div>span:first-child {
@@ -591,6 +608,11 @@ td>.interaction-div {
 .interaction-row .interaction-team {
     margin-left: auto;
     text-align: right;
+}
+
+.interaction-click {
+    width: 17em;
+    font-size: 0.8em;
 }
 
 .stepper-btn {
@@ -684,7 +706,8 @@ td>.interaction-div {
 }
 
 a {
-    text-decoration: none;
+    color: inherit;
+    text-decoration: inherit;
 }
 
 .team-element {
@@ -706,9 +729,27 @@ a {
     border-radius: 0.4em;
     background-color: var(--background-color-input);
     overflow: hidden;
+    box-shadow: 0em 0 0.6em var(--background-color);
+}
+
+.admin-person {
+    font-size: 0.7em;
+    padding: 0em 0.2em;
+    border-radius: 0.5em;
+    background-color: var(--background-color-input-active);
+    border: solid 1px var(--accent-color);
+}
+
+.element-current {
+    border: solid 2px var(--accent-color) !important;
+    background-color: var(--background-color-input-active) !important;
 }
 
 h2 {
+    margin: 0 0;
+}
+
+h3 {
     margin: 0 0;
 }
 
@@ -739,13 +780,25 @@ li::before {
     background-color: currentColor;
 }
 
-.person-card {
+.team-card {
     margin-bottom: 1em;
     max-width: 30em;
 }
 
-.person-title {
+.team-title {
     padding-bottom: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+
+.team-position-element {
+    padding: 0.2em 0.6em;
+    width: fit-content;
+    border: 1px solid var(--border-color-input);
+    border-radius: 0.6em;
+    background-color: var(--background-color-input);
 }
 
 .person-element {

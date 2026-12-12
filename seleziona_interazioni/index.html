@@ -150,7 +150,7 @@
                     const profList = prof.interactions
 
                     raritaInterazioni.forEach((rarityName, index) => {
-                        const interaction = profList[index] || { nome: "", punti: 0 }
+                        const interaction = profList[index]
                         const rarityIndex = index + 1
                         const initialValue = initialCounts[profId][rarityIndex]
                         let count = initialValue
@@ -191,6 +191,7 @@
                             profInterTeam.className = "team-element"
                             profInterTeamName.innerText = matchedTeam.team_name
 
+                            profInterTeam.classList.toggle("element-current", matchedTeam.team_id == team.team_id)
                             profInterTeam.appendChild(profInterTeamName)
                         }
 
@@ -204,6 +205,7 @@
 
                         const countSpan = document.createElement("span")
                         countSpan.className = "stepper-value"
+                        countSpan.classList.toggle("small-text", count == 0)
                         countSpan.innerText = count
 
                         const plusBtn = document.createElement("button")
@@ -212,7 +214,7 @@
                         plusBtn.innerText = "+"
 
                         function syncValue(nextCount) {
-                            count = Math.max(0, nextCount) || 0
+                            count = Math.max(0, nextCount)
                             updatedInteractions[profId][rarityIndex] = count
                             countSpan.innerText = count
                             profInter.classList.toggle("selected", count !== 0)

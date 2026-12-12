@@ -129,14 +129,14 @@ function checkAccountPopup() {
 }
 
 
-function scrollIntoViewWithOffset(element, offset) {
+function scrollIntoViewWithOffset(element, topOffset = 0, leftOffset = topOffset) {
+    const rect = element.getBoundingClientRect();
+
     window.scrollTo({
         behavior: 'smooth',
-        top:
-            element.getBoundingClientRect().top -
-            document.body.getBoundingClientRect().top -
-            offset,
-    })
+        top: rect.top + window.scrollY - topOffset,
+        left: rect.left + window.scrollX - leftOffset,
+    });
 }
 
 var accountButton
@@ -229,3 +229,11 @@ addEventListener("DOMContentLoaded", () => {
         })
     }
 })
+
+document.addEventListener('click', (e) => {
+    const link = e.target.closest('a');
+    if (!link) return;
+
+    e.preventDefault()
+    goToPathWithPrev(link.href)
+});

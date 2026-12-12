@@ -24,6 +24,7 @@
         addEventListener("DOMContentLoaded", async () => {
             const teamsContainer = document.getElementById("teams-container")
 
+            const okButton = document.getElementById("form-ok")
             const modificaButton = document.getElementById("form-edit")
 
             const accountDisplayNameEditClassList = accountDisplayNameEdit.classList.toString()
@@ -39,11 +40,12 @@
 
             token = loginTokenCookie.value
 
-            const [user, teams, team, interactions] = await Promise.all([
+            const [user, teams, team, interactions, liveInteractions] = await Promise.all([
                 edgeFunction("get-user", "GET"),
                 edgeFunction("get-teams", "GET"),
                 edgeFunction("get-team", "GET"),
-                edgeFunction("get-interactions", "GET")
+                edgeFunction("get-interactions", "GET"),
+                edgeFunction("get-live-interactions", "GET")
             ])
 
             if (user.error) {
@@ -77,18 +79,24 @@
 
             const teamList = teams
 
-            teamList.forEach((t) => {
+            teamList.forEach((t, index) => {
                 const card = document.createElement("div")
-                card.className = "popup person-card"
+                card.className = "popup team-card"
 
                 const header = document.createElement("div")
-                header.className = "popup-element display-flex person-title"
+                header.className = "popup-element display-flex team-title"
 
                 const title = document.createElement("h2")
                 title.innerText = t.team_name
 
+                const position = document.createElement("span")
+                position.className="team-position-element"
+                const positionLabel = document.createElement("h3")
+                positionLabel.innerText = `${index+1}º`
+                position.appendChild(positionLabel)
 
                 header.appendChild(title)
+                header.appendChild(position)
                 card.appendChild(header)
                 card.appendChild(document.createElement("hr"))
 
@@ -106,12 +114,20 @@
                     const liChild = document.createElement("div")
 
                     liChild.className = "person-element"
+                    liChild.classList.toggle("element-current", person.username == user.username)
                     const displayNameEl = document.createElement("div")
                     displayNameEl.innerText = person.display_name
 
                     const usernameEl = document.createElement("div")
                     usernameEl.className = "small-text"
                     usernameEl.innerText = "@" + person.username
+
+                    const personAdmin = document.createElement("span")
+                    if (person.admin) {
+                        personAdmin.className = "admin-person small-text"
+                        personAdmin.innerText = "ADMIN"
+                        liChild.appendChild(personAdmin)
+                    }
 
                     liChild.appendChild(displayNameEl)
                     liChild.appendChild(usernameEl)
@@ -138,24 +154,81 @@
                 if (selectedArr) {
                     selectedArr.forEach((item) => {
                         const li = document.createElement("li")
-                        const profId = item.prof_id
-                        const rarityIndex = item.interaction
-                        const prof = profById.get(profId)
-                        const profName = prof.nome
+                        const a = document.createElement("a")
 
-                        const tierObj = prof.interactions[rarityIndex - 1]
-                        const rarityLabel = raritaInterazioni[rarityIndex - 1]
-                        const interactionName = tierObj.nome
-                        const puntiText = ` (${tierObj.punti} pt)`
+                        a.href = `/interazioni#${item.prof_id}:${item.interaction}`
 
-                        li.innerText = [profName, interactionName].filter(Boolean).join(" - ") + puntiText
+                        const prof = profById.get(item.prof_id)
 
-                        li.className = "punti-interazione-" + rarityLabel
+                        const tierObj = prof.interactions[item.interaction - 1]
+                        const rarityLabel = raritaInterazioni[item.interaction - 1]
+                        const count = liveInteractions[item.prof_id][item.interaction - 1].count
 
+                        const profInter = document.createElement("td")
+                        profInter.className = `interazione-${rarityLabel} interaction-click`
+                        profInter.classList.toggle("selected", count !== 0)
+
+                        const profInterDiv = document.createElement("div")
+                        profInterDiv.className = "interaction-div"
+
+                        const profInterRow = document.createElement("div")
+
+                        profInterRow.className = "interaction-row"
+
+                        const profInterNome = document.createElement("span")
+                        const profInterPunti = document.createElement("span")
+
+                        const profInterX = document.createElement("span")
+
+
+
+                        profInterNome.innerText = tierObj.nome
+                        profInterPunti.innerHTML = `<b class="punti-interazione-${rarityLabel}">${tierObj.punti}</b> punt${tierObj.punti == 1 ? "o" : "i"}`
+                        profInterPunti.className = `interaction-punti`
+
+                        profInterX.innerText = "x"
+                        profInterX.classList = "small-text"
+
+                        const profInterProfName = document.createElement("span")
+
+                        profInterProfName.className = "small-text"
+
+                        profInterProfName.innerText = prof.nome
+
+                        profInterDiv.appendChild(profInterProfName)
+
+                        const stepper = document.createElement("div")
+                        stepper.className = "interaction-stepper"
+
+                        const countSpan = document.createElement("span")
+                        countSpan.className = "stepper-value"
+                        countSpan.classList.toggle("small-text", count == 0)
+                        countSpan.innerText = count
+
+                        stepper.appendChild(countSpan)
+
+                        profInterDiv.appendChild(profInterNome)
+                        profInterDiv.appendChild(profInterRow)
+                        profInterRow.appendChild(profInterPunti)
+                        profInterRow.appendChild(profInterX)
+                        profInterRow.appendChild(stepper)
+                        profInterRow.appendChild(profInterProfName)
+                        profInter.appendChild(profInterDiv)
+
+                        a.appendChild(profInter)
+
+
+                        li.appendChild(a)
                         interactionsListEl.appendChild(li)
                     })
                 }
                 interactionsSection.appendChild(interactionsListEl)
+
+                const puntiLabel = document.createElement("span")
+                puntiLabel.innerHTML = `<b class="team-position-element">${t.points}</b> punt${t.points == 1 ? "o" : "i"} totali`
+
+                interactionsSection.appendChild(puntiLabel)
+
                 card.appendChild(interactionsSection)
 
                 teamsContainer.appendChild(card)
@@ -163,6 +236,7 @@
 
 
             modificaButton.addEventListener("click", () => { goToPathWithPrev("/asta") })
+            okButton.addEventListener("click", () => { goToPrevPage() })
 
             if (location.hash.startsWith("#")) {
                 const selected = Number(location.hash.substring(1))
@@ -235,6 +309,9 @@
     <div class="form-page-buttons">
         <button id="form-edit" class="form-button">
             Modifica
+        </button>
+        <button id="form-ok" class="form-button">
+            Ok
         </button>
     </div>
 
