@@ -3,8 +3,8 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FantaLedjon</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Home - FantaLedjon</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -19,275 +19,255 @@
     <meta name="apple-mobile-web-app-title" content="FantaLedjon">
 
     <link rel="apple-touch-icon" href="/icon-180.png">
-    
+
     <meta name="color-scheme" content="dark">
+    <script src="/main.js"></script>
     <script>
-        /*    
         addEventListener("DOMContentLoaded", async () => {
-            const accountButton = document.getElementById("account-button")
-            const accountPopup = document.getElementById("account-popup")
-            const accountDisplayName = document.getElementById("account-displayname")
-            const accountDisplayNameEdit = document.getElementById("account-displayname-edit")
-            const accountUsername = document.getElementById("account-username")
-            const accountEditNameButton = document.getElementById("account-edit-name-button")
-            const editIcon = document.getElementById("edit-icon")
-            const editIconOk = document.getElementById("edit-icon-ok")
-            const interactionsContainer = document.getElementById("interactions-container")
-            const saveButton = document.getElementById("form-save")
-            const cancelButton = document.getElementById("form-cancel")
+            const currentTeamContainer = document.getElementById("current-team-container")
+            const teamsContainer = document.getElementById("teams-container")
+            const menuButton = document.getElementById("menu-button")
+            const menuPopup = document.getElementById("menu-popup")
+            const menuSquadreBtn = document.getElementById("menu-squadre")
+            const menuInterazioniBtn = document.getElementById("menu-interazioni")
 
             const accountDisplayNameEditClassList = accountDisplayNameEdit.classList.toString()
             const accountPopupClassList = accountPopup.classList.toString()
             accountPopup.classList.add("hidden")
             accountDisplayNameEdit.classList.add("hidden")
+            menuPopup.classList.add("hidden")
 
-            let accountPopupVisible = false
+            menuButton.addEventListener("click", (e) => {
+                e.stopPropagation()
+                menuPopup.classList.toggle("hidden")
+                accountPopup.classList.add("hidden")
+            })
 
-            // Tracks counts as: { "profId_rarityIndex": count } (e.g., { "12_1": 3 })
-            let interactionCounts = {}
+            document.addEventListener("click", (e) => {
+                if (!menuPopup.contains(e.target) && e.target !== menuButton) {
+                    menuPopup.classList.add("hidden")
+                }
+            })
 
-            const supabaseUrl = "https://huylrrogzvynamyfyvaf.supabase.co/functions/v1/"
-            const supabaseApiKey = "sb_publishable_AKQxiJ0muIg6Y3htF9D1gg_wyU1pYbV"
+            menuSquadreBtn.addEventListener("click", () => {
+                goToPathWithPrev("/squadre")
+            })
 
-            async function edgeFunction(name, method, body, enableToken = true) {
-                const response = await fetch(supabaseUrl + name, {
-                    method,
-                    ...(body && { body: JSON.stringify(body) }),
-                    headers: {
-                        "Content-Type": "application/json",
-                        apikey: supabaseApiKey,
-                        ...(enableToken && { token })
-                    }
-                })
-                return response.json();
-            }
+            menuInterazioniBtn.addEventListener("click", () => {
+                goToPathWithPrev("/interazioni")
+            })
 
             const loginTokenCookie = await cookieStore.get("login_token")
-            if (!loginTokenCookie) location = "/login"
-            const token = loginTokenCookie.value
-
-            const [user, interactions, team, liveInteractions] = await Promise.all([
-                edgeFunction("get-user", "GET"),
-                edgeFunction("get-interactions", "GET"),
-                edgeFunction("get-team", "GET"),
-                edgeFunction("get-live-interactions", "GET")
-            ]);
-
-            if (user.error) {
-                location = "/login"
-                cookieStore.delete("login_token")
+            if (!loginTokenCookie) {
+                goToPathWithPrev("/login")
+                return
             }
 
+            token = loginTokenCookie.value
+
+            const [user, teams, currentTeam, interactions, liveInteractions] = await Promise.all([
+                edgeFunction("get-user", "GET"),
+                edgeFunction("get-teams", "GET"),
+                edgeFunction("get-team", "GET"),
+                edgeFunction("get-interactions", "GET"),
+                edgeFunction("get-live-interactions", "GET")
+            ])
+
+            if (user.error) {
+                await cookieStore.delete("login_token")
+                goToPathWithPrev("/login")
+                return
+            }
 
             document.body.classList = ""
 
             accountDisplayName.innerText = user.displayName
             accountUsername.innerText = "@" + user.username
+            accountSquadraLink.href = `/squadre#${currentTeam.team_id}`
+            accountSquadraLabel.innerText = currentTeam.team_name
 
-            // 1. Parse initial counts from Supabase (liveInteractions)
-            // Adjust property names (prof_id / rarity / count) if your Supabase table uses different column names
-            function loadInitialCounts(data) {
-                interactionCounts = {}
-                if (!Array.isArray(data)) return
-
-                data.forEach(item => {
-                    // Supports formats like { prof_id: 1, interaction: 2, count: 3 } OR repeated objects like { 1: 2 }
-                    if (item.prof_id !== undefined && (item.interaction !== undefined || item.rarity !== undefined)) {
-                        const rIndex = item.interaction ?? item.rarity
-                        const key = `${item.prof_id}_${rIndex}`
-                        interactionCounts[key] = (interactionCounts[key] || 0) + (item.count ?? 1)
-                    } else {
-                        // Fallback if liveInteractions is an array of { [profId]: rarityIndex }
-                        const [profId, rIndex] = Object.entries(item)[0] || []
-                        if (profId && rIndex) {
-                            const key = `${profId}_${rIndex}`
-                            interactionCounts[key] = (interactionCounts[key] || 0) + 1
-                        }
+            const profById = new Map()
+            if (Array.isArray(interactions)) {
+                for (const prof of interactions) {
+                    if (prof.id !== undefined && prof.id !== null) {
+                        profById.set(prof.id, prof)
                     }
-                })
+                }
             }
-
-            loadInitialCounts(liveInteractions)
-
-            // Keep track of UI update functions so "Annulla" (Cancel) can reset the table visually
-            const cellUpdaters = []
 
             const raritaInterazioni = ["comune", "rara", "epica", "leggendaria"]
-            interactions.forEach(prof => {
-                const profRow = document.createElement("tr")
+            const teamList = Array.isArray(teams) ? teams : []
 
-                const profNome = document.createElement("td")
-                profNome.innerText = prof.nome
-                profRow.appendChild(profNome)
+            const currentTeamIndex = teamList.findIndex(
+                (t) => String(t.team_id) === String(currentTeam.team_id)
+            )
+            const matchedCurrentInList = currentTeamIndex !== -1 ? teamList[currentTeamIndex] : null
 
-                prof.interactions.forEach((interaction, index) => {
-                    const rarityIndex = index + 1
-                    const key = `${prof.id}_${rarityIndex}`
+            // Current team card matching Squadre UI
+            const currentCard = document.createElement("div")
+            currentCard.className = "popup team-card"
 
-                    const profInter = document.createElement("td")
-                    profInter.className = `interazione-${raritaInterazioni[index]} clickable`
+            const currentHeader = document.createElement("div")
+            currentHeader.className = "popup-element display-flex team-title"
 
-                    const profInterDiv = document.createElement("div")
-                    profInterDiv.className = "interaction-div"
+            const currentTitle = document.createElement("h2")
+            currentTitle.innerText = currentTeam.team_name
 
-                    const profInterNome = document.createElement("span")
-                    profInterNome.innerText = interaction.nome
+            const currentPosition = document.createElement("span")
+            currentPosition.className = "team-position-element"
+            const currentPositionLabel = document.createElement("h3")
+            currentPositionLabel.innerText = currentTeamIndex !== -1
+                ? `${currentTeamIndex + 1}º`
+                : ""
+            currentPosition.appendChild(currentPositionLabel)
 
-                    const profInterPunti = document.createElement("span")
-                    profInterPunti.innerText = interaction.punti
-                    profInterPunti.className = "interaction-punti"
-
-                    // Quantity selector UI (- [count] +)
-                    const qtyControls = document.createElement("div")
-                    qtyControls.className = "quantity-controls hidden"
-
-                    const minusBtn = document.createElement("button")
-                    minusBtn.type = "button"
-                    minusBtn.className = "qty-btn"
-                    minusBtn.innerText = "-"
-
-                    const qtyValue = document.createElement("span")
-                    qtyValue.className = "qty-value"
-                    qtyValue.innerText = "0"
-
-                    const plusBtn = document.createElement("button")
-                    plusBtn.type = "button"
-                    plusBtn.className = "qty-btn"
-                    plusBtn.innerText = "+"
-
-                    qtyControls.appendChild(minusBtn)
-                    qtyControls.appendChild(qtyValue)
-                    qtyControls.appendChild(plusBtn)
-
-                    profInterDiv.appendChild(profInterNome)
-                    profInterDiv.appendChild(profInterPunti)
-                    profInterDiv.appendChild(qtyControls)
-                    profInter.appendChild(profInterDiv)
-
-                    // Updates visual state based on current count
-                    function updateCellUI() {
-                        const count = interactionCounts[key] || 0
-                        if (count > 0) {
-                            profInter.classList.add("td-selected")
-                            qtyControls.classList.remove("hidden")
-                            qtyValue.innerText = count
-                        } else {
-                            delete interactionCounts[key]
-                            profInter.classList.remove("td-selected")
-                            qtyControls.classList.add("hidden")
-                            qtyValue.innerText = "0"
-                        }
-                    }
-
-                    cellUpdaters.push(updateCellUI)
-
-                    // Clicking the cell selects it (sets to 1) or increments it if already selected
-                    profInter.addEventListener("click", () => {
-                        const current = interactionCounts[key] || 0
-                        interactionCounts[key] = current + 1
-                        updateCellUI()
-                    })
-
-                    // Decrease count (deselects automatically when it hits 0)
-                    minusBtn.addEventListener("click", (e) => {
-                        e.stopPropagation() // Prevent triggering cell click
-                        const current = interactionCounts[key] || 0
-                        if (current > 0) {
-                            interactionCounts[key] = current - 1
-                            updateCellUI()
-                        }
-                    })
-
-                    // Increase count
-                    plusBtn.addEventListener("click", (e) => {
-                        e.stopPropagation() // Prevent triggering cell click
-                        const current = interactionCounts[key] || 0
-                        interactionCounts[key] = current + 1
-                        updateCellUI()
-                    })
-
-                    // Initialize UI with values pulled from Supabase
-                    updateCellUI()
-
-                    profRow.appendChild(profInter)
-                })
-
-                interactionsContainer.appendChild(profRow)
-            });
-
-            // Save button handler: converts counts back into a payload for Supabase
-            saveButton.addEventListener("click", async () => {
-                // Format as [{ prof_id: 1, interaction: 2, count: 3 }, ...]
-                const payload = Object.entries(interactionCounts).map(([key, count]) => {
-                    const [profId, rarityIndex] = key.split("_").map(Number)
-                    return {
-                        prof_id: profId,
-                        interaction: rarityIndex,
-                        count: count
-                    }
-                })
-
-                console.log("Saving payload:", payload)
-                // Replace 'save-live-interactions' with your actual save Edge Function name
-                await edgeFunction("save-live-interactions", "POST", { interactions: payload })
-            })
-
-            // Cancel button handler: resets back to the initial Supabase values
-            cancelButton.addEventListener("click", () => {
-                loadInitialCounts(liveInteractions)
-                cellUpdaters.forEach(update => update())
-            })
-
-            // --- Account Popup & Edit Logic ---
-            function checkAccountPopup() {
-                if (accountPopupVisible == true) {
-                    accountPopup.classList = accountPopupClassList + " popup-hiding"
-                    accountPopupVisible = null
-                    accountPopup.blur()
-                    setTimeout(() => {
-                        accountPopup.classList = accountPopupClassList + " hidden"
-                        accountPopupVisible = false
-                    }, 200);
-                } else if (accountPopupVisible == false) {
-                    accountPopup.classList = accountPopupClassList + " popup-showing"
-                    accountPopupVisible = null
-                    setTimeout(() => {
-                        accountPopup.classList = accountPopupClassList
-                        accountPopup.focus()
-                        accountPopupVisible = true
-                    }, 200);
-                }
+            currentHeader.appendChild(currentTitle)
+            if (currentPositionLabel.innerText) {
+                currentHeader.appendChild(currentPosition)
             }
+            currentCard.appendChild(currentHeader)
+            currentCard.appendChild(document.createElement("hr"))
 
-            accountButton.addEventListener("click", checkAccountPopup)
-            accountPopup.addEventListener("focusout", (e) => {
-                if (!accountPopup.contains(e.relatedTarget)) checkAccountPopup()
+            const interactionsSection = document.createElement("div")
+            interactionsSection.className = "popup-element"
+
+            const interactionsLabel = document.createElement("div")
+            interactionsLabel.innerText = "Rosa settimanale:"
+            interactionsSection.appendChild(interactionsLabel)
+
+            const interactionsListEl = document.createElement("ul")
+            const selectedArr = Array.isArray(currentTeam.selected_interactions)
+                ? currentTeam.selected_interactions
+                : Array.isArray(matchedCurrentInList?.selected_interactions)
+                    ? matchedCurrentInList.selected_interactions
+                    : []
+
+            selectedArr.forEach((item) => {
+                const prof = profById.get(item.prof_id)
+                const tierObj = prof?.interactions?.[item.interaction - 1]
+                const rarityLabel = raritaInterazioni[item.interaction - 1]
+                const count = liveInteractions?.[item.prof_id]?.[item.interaction - 1]?.count ?? 0
+
+                const li = document.createElement("li")
+                const a = document.createElement("a")
+                a.href = `/interazioni#${item.prof_id}:${item.interaction}`
+
+                const profInter = document.createElement("td")
+                profInter.className = `interazione-${rarityLabel} interaction-click`
+                profInter.classList.toggle("selected", count !== 0)
+
+                const profInterDiv = document.createElement("div")
+                profInterDiv.className = "interaction-div"
+
+                const profInterRow = document.createElement("div")
+                profInterRow.className = "interaction-row"
+
+                const profInterNome = document.createElement("span")
+                profInterNome.className = "interaction-nome"
+                profInterNome.innerText = tierObj?.nome ?? ""
+
+                const profInterPunti = document.createElement("span")
+                const punti = tierObj?.punti ?? 0
+                profInterPunti.innerHTML = `<b class="punti-interazione-${rarityLabel}">${punti}</b> punt${punti == 1 ? "o" : "i"}`
+                profInterPunti.className = "interaction-punti"
+
+                const profInterX = document.createElement("span")
+                profInterX.innerText = "x"
+                profInterX.classList = "small-text"
+
+                const profInterProfName = document.createElement("span")
+                profInterProfName.className = "small-text"
+                profInterProfName.innerText = prof?.nome ?? String(item.prof_id)
+
+                const stepper = document.createElement("div")
+                stepper.className = "interaction-stepper"
+
+                const countSpan = document.createElement("span")
+                countSpan.className = "stepper-value"
+                countSpan.classList.toggle("small-text", count == 0)
+                countSpan.innerText = count
+
+                stepper.appendChild(countSpan)
+
+                profInterDiv.appendChild(profInterNome)
+                profInterDiv.appendChild(profInterRow)
+                profInterRow.appendChild(profInterPunti)
+                profInterRow.appendChild(profInterX)
+                profInterRow.appendChild(stepper)
+                profInterRow.appendChild(profInterProfName)
+                profInter.appendChild(profInterDiv)
+
+                a.appendChild(profInter)
+                li.appendChild(a)
+                interactionsListEl.appendChild(li)
             })
 
-            let accountNameEditing = false
+            interactionsSection.appendChild(interactionsListEl)
 
-            accountEditNameButton.addEventListener("click", () => {
-                if (accountNameEditing) {
-                    accountDisplayName.classList = ""
-                    accountDisplayNameEdit.classList = accountDisplayNameEditClassList + " hidden"
-                    accountDisplayName.innerText = accountDisplayNameEdit.value
-                    editIconOk.classList = "svg-icon hidden"
-                    editIcon.classList = "svg-icon"
-                    accountNameEditing = false
+            const totalPoints = currentTeam.points ?? matchedCurrentInList?.points ?? 0
+            const puntiLabel = document.createElement("span")
+            puntiLabel.innerHTML = `<b class="team-position-element">${totalPoints}</b> punt${totalPoints == 1 ? "o" : "i"} totali`
+            interactionsSection.appendChild(puntiLabel)
 
-                    edgeFunction("update-displayname", "PUT", { newDisplayName: accountDisplayNameEdit.value })
-                } else {
-                    accountDisplayName.classList = "hidden"
-                    accountDisplayNameEdit.classList = accountDisplayNameEditClassList
-                    accountDisplayNameEdit.value = accountDisplayName.innerText
-                    editIconOk.classList = "svg-icon"
-                    editIcon.classList = "svg-icon hidden"
-                    accountNameEditing = true
+            currentCard.appendChild(interactionsSection)
+            currentTeamContainer.appendChild(currentCard)
+
+            // Teams list: only name and position
+            teamList.forEach((t, index) => {
+                const isCurrent = String(t.team_id) === String(currentTeam.team_id)
+
+                const cardLink = document.createElement("a")
+                cardLink.href = `/squadre#${t.team_id}`
+
+                const card = document.createElement("div")
+                card.className = "popup team-card"
+                if (isCurrent) {
+                    card.classList.add("element-current")
                 }
+
+                const header = document.createElement("div")
+                header.className = "popup-element display-flex team-title"
+
+
+                const title = document.createElement("h2")
+                title.innerText = t.team_name
+                header.appendChild(title)
+
+                const position = document.createElement("span")
+                position.className = "team-position-element"
+                const positionLabel = document.createElement("h3")
+                positionLabel.innerText = `${index + 1}º`
+                position.appendChild(positionLabel)
+
+                header.appendChild(position)
+                card.appendChild(header)
+                cardLink.appendChild(card)
+                teamsContainer.appendChild(cardLink)
             })
         })
+    </script>
+</head>
 
-   
+<body class="init-body">
+    <div id="edge-error-log" class="hidden" role="alert"></div>
+
+    <div class="popup" id="menu-popup" tabindex="0">
+        <div class="popup-element">
+            <div class="popup-padded">
+                <button id="menu-squadre" type="button">Squadre</button>
+            </div>
+            <div class="popup-padded">
+                <button id="menu-interazioni" type="button">Interazioni</button>
+            </div>
+        </div>
+    </div>
+
+    <button id="menu-button" aria-label="Menu">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="svg-icon">
+            <path d="M2 3.5H14V5H2V3.5ZM2 7.25H14V8.75H2V7.25ZM2 11H14V12.5H2V11Z" />
+        </svg>
+    </button>
+
     <div class="popup account-popup" id="account-popup" tabindex="0">
         <div class="popup-element">
             <div class="display-flex">
@@ -302,7 +282,7 @@
                 <div>
                     <div class="display-flex">
                         <div id="account-displayname"></div>
-                        <input type="text" id="account-displayname-edit" class="input-edit" maxlength="20">
+                        <input type="text" id="account-displayname-edit" class="input-edit" maxlength="10">
                         <button class="icon-button inline-margin" id="account-edit-name-button">
                             <svg class="svg-icon" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" id="edit-icon">
                                 <path d="M8.29289 3.70711L1 11V15H5L12.2929 7.70711L8.29289 3.70711Z" />
@@ -319,42 +299,28 @@
                     <div id="account-username" class="small-text"></div>
                 </div>
             </div>
+            <div>
+                <span>Squadra: </span>
+                <a id="account-squadra-link" class="team-element">
+                    <span id="account-squadra-label" class="small-text"></span>
+                </a>
+            </div>
+            <button id="log-out">Esci</button>
         </div>
     </div>
-    <div class="top-menu">
+    <button id="account-button">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="svg-icon">
+            <path
+                d="M8 9C9.38071 9 10.5 7.88071 10.5 6.5C10.5 5.11929 9.38071 4 8 4C6.61929 4 5.5 5.11929 5.5 6.5C5.5 7.88071 6.61929 9 8 9Z" />
+            <path fill-rule="evenodd" clip-rule="evenodd"
+                d="M8 16C12.4183 16 16 12.4183 16 8C16 3.58172 12.4183 0 8 0C3.58172 0 0 3.58172 0 8C0 12.4183 3.58172 16 8 16ZM6 10C4.80291 10 3.76957 10.7012 3.28827 11.7152C2.48151 10.6934 2 9.40294 2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8C14 9.40294 13.5185 10.6934 12.7117 11.7152C12.2304 10.7012 11.1971 10 10 10H6Z" />
+        </svg>
+    </button>
 
-        <img src="/fantaledjon.svg" class="logo">
-        <button id="account-button">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="svg-icon">
-                <path
-                    d="M8 9C9.38071 9 10.5 7.88071 10.5 6.5C10.5 5.11929 9.38071 4 8 4C6.61929 4 5.5 5.11929 5.5 6.5C5.5 7.88071 6.61929 9 8 9Z" />
-                <path fill-rule="evenodd" clip-rule="evenodd"
-                    d="M8 16C12.4183 16 16 12.4183 16 8C16 3.58172 12.4183 0 8 0C3.58172 0 0 3.58172 0 8C0 12.4183 3.58172 16 8 16ZM6 10C4.80291 10 3.76957 10.7012 3.28827 11.7152C2.48151 10.6934 2 9.40294 2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8C14 9.40294 13.5185 10.6934 12.7117 11.7152C12.2304 10.7012 11.1971 10 10 10H6Z" />
-            </svg>
-        </button>
+    <div class="scroll-container">
+        <div id="current-team-container"></div>
+        <div id="teams-container"></div>
     </div>
-    <div>
-        <div>
-            <span>Squadra </span>
-            <span id="team-name"></span>
-        </div>
-        <div id="team-list">
-        </div>
-    </div>*/
-
-    //aggiungi class="init-body"
-    </script>
-</head>
-
-<body style="padding: 30px;">
-    
-            sto ancora lavorando sulla pagina principale. 
-    <div><span>interazioni: </span><a
-            href="/interazioni/">https://fantaledjon.github.io/interazioni</a>
-        </div><div><span>squadre: </span><a
-            href="/squadre/">https://fantaledjon.github.io/squadre</a></div>
-     
-
 </body>
 
 </html>
