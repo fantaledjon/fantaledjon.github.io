@@ -32,12 +32,6 @@
     --popup-bezier: cubic-bezier(.1, .34, .38, 1)
 }
 
-@media (max-width: 600px) {
-    body {
-        font-size: 14px;
-    }
-}
-
 *,
 *::before,
 *::after {
@@ -103,6 +97,14 @@ body {
 body.init-body {
     display: none;
 }
+
+
+@media (max-width: 600px) {
+    body {
+        font-size: 14px;
+    }
+}
+
 
 .display-flex {
     display: flex;

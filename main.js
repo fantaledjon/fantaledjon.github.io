@@ -180,46 +180,49 @@ addEventListener("DOMContentLoaded", () => {
 
     let accountNameEditing = false
 
-    if (accountEditNameButton) {
-        accountEditNameButton.addEventListener("click", async () => {
-            if (accountNameEditing) {
-                if (accountDisplayNameEdit.value.length < 4) {
-                    showEdgeError("-body-editdisplayname", "Il nome deve essere tra 4 e 20 caratteri")
+    accountDisplayNameEdit.addEventListener("input", () => {
+        accountDisplayNameEdit.classList.toggle("error", accountDisplayNameEdit.value.length < 4)
+
+    })
+
+    accountEditNameButton.addEventListener("click", async () => {
+        if (accountNameEditing) {
+            if (accountDisplayNameEdit.value.length < 4) {
+                showEdgeError("-body-editdisplayname", "Il nome deve essere tra 4 e 20 caratteri")
+                accountDisplayNameEdit.classList.toggle("error", true)
+                return
+            }
+
+            if (accountDisplayNameEdit.value !== accountDisplayName.innerText) {
+
+                var result = await edgeFunction("update-displayname", "PUT", {
+                    newDisplayName: accountDisplayNameEdit.value
+                })
+
+                if (result.error) {
                     accountDisplayNameEdit.classList.toggle("error", true)
                     return
                 }
-
-                if (accountDisplayNameEdit.value !== accountDisplayName.innerText) {
-
-                    var result = await edgeFunction("update-displayname", "PUT", {
-                        newDisplayName: accountDisplayNameEdit.value
-                    })
-
-                    if (result.error) {
-                        accountDisplayNameEdit.classList.toggle("error", true)
-                        return
-                    }
-                }
-
-                accountDisplayName.classList = ""
-                accountDisplayNameEdit.classList.toggle("hidden", true)
-                accountDisplayName.innerText = accountDisplayNameEdit.value
-                editIconOk.classList = "svg-icon hidden"
-                editIcon.classList = "svg-icon"
-                accountNameEditing = false
-
-
-            } else {
-                accountDisplayName.classList = "hidden"
-                accountDisplayNameEdit.classList.toggle("error", false)
-                accountDisplayNameEdit.classList.toggle("hidden", false)
-                accountDisplayNameEdit.value = accountDisplayName.innerText
-                editIconOk.classList = "svg-icon"
-                editIcon.classList = "svg-icon hidden"
-                accountNameEditing = true
             }
-        })
-    }
+
+            accountDisplayName.classList = ""
+            accountDisplayNameEdit.classList.toggle("hidden", true)
+            accountDisplayName.innerText = accountDisplayNameEdit.value
+            editIconOk.classList = "svg-icon hidden"
+            editIcon.classList = "svg-icon"
+            accountNameEditing = false
+
+
+        } else {
+            accountDisplayName.classList = "hidden"
+            accountDisplayNameEdit.classList.toggle("error", false)
+            accountDisplayNameEdit.classList.toggle("hidden", false)
+            accountDisplayNameEdit.value = accountDisplayName.innerText
+            editIconOk.classList = "svg-icon"
+            editIcon.classList = "svg-icon hidden"
+            accountNameEditing = true
+        }
+    })
 
     if (logOut) {
         logOut.addEventListener("click", async () => {

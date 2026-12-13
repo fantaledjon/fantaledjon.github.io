@@ -15,11 +15,99 @@
     <link rel="icon" href="/favicon.ico" />
 
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="apple-mobile-web-app-title" content="FantaLedjon">
 
     <link rel="apple-touch-icon" href="/icon-180.png">
     <script src="/main.js"></script>
+    <style>
+        .custom-select {
+            position: relative;
+            min-width: 180px;
+            flex: 1;
+            user-select: none;
+        }
+
+        .custom-select-trigger {
+            width: 100%;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            cursor: pointer;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.08);
+            color: inherit;
+            font-family: inherit;
+            font-size: 0.9rem;
+        }
+
+        .custom-select-trigger.is-placeholder {
+            opacity: 0.7;
+        }
+
+        .custom-select-trigger:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .custom-select-arrow {
+            font-size: 0.75rem;
+            transition: transform 0.15s ease;
+            flex-shrink: 0;
+        }
+
+        .custom-select.open .custom-select-arrow {
+            transform: rotate(180deg);
+        }
+
+        .custom-select-menu {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            max-height: 220px;
+            overflow-y: auto;
+            z-index: 1000;
+            border-radius: 8px;
+            background: #1e1e24;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            padding: 4px;
+            display: none;
+        }
+
+        .custom-select.open .custom-select-menu {
+            display: block;
+        }
+
+        .custom-select-option {
+            padding: 8px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.12s ease;
+        }
+
+        .custom-select-option:hover:not(.disabled) {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .custom-select-option.selected {
+            background: rgba(255, 255, 255, 0.18);
+            font-weight: 600;
+        }
+
+        .custom-select-option.disabled {
+            opacity: 0.4;
+            color: #8c8c96;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+    </style>
     <script>
         addEventListener("DOMContentLoaded", async () => {
             const teamsContainer = document.getElementById("teams-container")
@@ -69,12 +157,21 @@
             const profById = new Map()
             for (const prof of profList) {
                 if (prof.id !== undefined && prof.id !== null) {
-                    profById.set(prof.id, prof)
+                    profById.set(String(prof.id), prof)
                 }
             }
 
             const raritaInterazioni = ["comune", "rara", "epica", "leggendaria"]
             const selectionsByTeam = new Map()
+            const slotsContainersByTeam = new Map()
+
+            document.addEventListener("click", (e) => {
+                if (!e.target.closest(".custom-select")) {
+                    document.querySelectorAll(".custom-select.open").forEach((el) => {
+                        el.classList.remove("open")
+                    })
+                }
+            })
 
             function normalizeSelectedInteractions(rawSelected) {
                 if (Array.isArray(rawSelected)) {
@@ -115,73 +212,169 @@
                 return []
             }
 
-            function populateInteractionSelect(selectEl, profId, selectedRarity) {
-                selectEl.innerHTML = ""
+            // Returns all used (prof_id, interaction) pairs across all teams,
+            // excluding the currently edited slot so its own selection isn't disabled.
+            function getUsedInteractions(excludeTeamKey, excludeSlotIndex) {
+                const usedPairs = new Set()
+                const usedCountByProf = new Map()
 
-                const emptyOption = document.createElement("option")
-                emptyOption.value = ""
-                emptyOption.innerText = "Seleziona interazione"
-                selectEl.appendChild(emptyOption)
+                for (const [tKey, slots] of selectionsByTeam.entries()) {
+                    slots.forEach((slot, idx) => {
+                        if (tKey === excludeTeamKey && idx === excludeSlotIndex) return
+                        if (slot.prof_id && slot.interaction) {
+                            const profIdStr = String(slot.prof_id)
+                            const pairKey = `${profIdStr}:${Number(slot.interaction)}`
+                            if (!usedPairs.has(pairKey)) {
+                                usedPairs.add(pairKey)
+                                usedCountByProf.set(profIdStr, (usedCountByProf.get(profIdStr) || 0) + 1)
+                            }
+                        }
+                    })
+                }
 
-                const prof = profById.get(profId)
-                const profInteractions = Array.isArray(prof?.interactions) ? prof.interactions : []
+                return { usedPairs, usedCountByProf }
+            }
 
-                raritaInterazioni.forEach((rarityName, index) => {
-                    const rarityIndex = index + 1
-                    const interObj = profInteractions[index] || {}
-                    const option = document.createElement("option")
-                    option.value = String(rarityIndex)
+            function createCustomSelect({ placeholder, options, selectedValue, disabled = false, onSelect }) {
+                const wrapper = document.createElement("div")
+                wrapper.className = "custom-select"
 
-                    const labelParts = [
-                        interObj.nome || rarityName,
-                        rarityName
-                    ]
-                    if (interObj.punti !== undefined) {
-                        labelParts.push(`${interObj.punti} pt`)
+                const trigger = document.createElement("button")
+                trigger.type = "button"
+                trigger.className = "custom-select-trigger"
+                trigger.disabled = disabled
+
+                const labelSpan = document.createElement("span")
+                const selectedOpt = options.find((o) => String(o.value) === String(selectedValue ?? ""))
+
+                if (selectedOpt) {
+                    labelSpan.innerText = selectedOpt.label
+                } else {
+                    labelSpan.innerText = placeholder
+                    trigger.classList.add("is-placeholder")
+                }
+
+                const arrowSpan = document.createElement("span")
+                arrowSpan.className = "custom-select-arrow"
+                arrowSpan.innerText = "▼"
+
+                trigger.appendChild(labelSpan)
+                trigger.appendChild(arrowSpan)
+
+                const menu = document.createElement("div")
+                menu.className = "custom-select-menu"
+
+                for (const opt of options) {
+                    const item = document.createElement("div")
+                    item.className = "custom-select-option"
+                    item.innerText = opt.label
+
+                    if (String(opt.value) === String(selectedValue ?? "")) {
+                        item.classList.add("selected")
                     }
-                    option.innerText = labelParts.join(" - ")
 
-                    if (Number(selectedRarity) === rarityIndex) {
-                        option.selected = true
+                    if (opt.disabled) {
+                        item.classList.add("disabled")
+                    } else {
+                        item.addEventListener("click", (e) => {
+                            e.stopPropagation()
+                            wrapper.classList.remove("open")
+                            onSelect(opt.value)
+                        })
                     }
 
-                    selectEl.appendChild(option)
+                    menu.appendChild(item)
+                }
+
+                trigger.addEventListener("click", (e) => {
+                    e.stopPropagation()
+                    if (disabled) return
+                    const isOpen = wrapper.classList.contains("open")
+                    document.querySelectorAll(".custom-select.open").forEach((el) => {
+                        el.classList.remove("open")
+                    })
+                    if (!isOpen) {
+                        wrapper.classList.add("open")
+                    }
                 })
+
+                wrapper.appendChild(trigger)
+                wrapper.appendChild(menu)
+                return wrapper
+            }
+
+            function refreshAllTeamsSlots() {
+                for (const [teamKey, container] of slotsContainersByTeam.entries()) {
+                    renderAllSlots(teamKey, container)
+                }
             }
 
             function renderSlotRow(teamKey, slotIndex, slotData, slotsContainer) {
                 const row = document.createElement("div")
                 row.className = "display-flex"
+                row.style.gap = "8px"
+                row.style.marginBottom = "8px"
 
-                const profSelect = document.createElement("select")
-                const interSelect = document.createElement("select")
+                const { usedPairs, usedCountByProf } = getUsedInteractions(teamKey, slotIndex)
 
-                const defaultEmptyOption = document.createElement("option")
-                defaultEmptyOption.value = ""
-                defaultEmptyOption.innerText = "Seleziona prof"
-                profSelect.appendChild(defaultEmptyOption)
+                // Build professor options (no default placeholder inside menu)
+                const profOptions = profList
+                    .filter((prof) => prof.id !== undefined && prof.id !== null)
+                    .map((prof) => {
+                        const profIdStr = String(prof.id)
+                        const allRaritiesUsed = (usedCountByProf.get(profIdStr) || 0) >= raritaInterazioni.length
+                        return {
+                            value: profIdStr,
+                            label: prof.nome,
+                            disabled: allRaritiesUsed
+                        }
+                    })
 
-                for (const prof of profList) {
-                    if (prof.id === undefined || prof.id === null) continue
-                    const option = document.createElement("option")
-                    option.value = String(prof.id)
-                    option.innerText = prof.nome
-                    if (String(slotData.prof_id ?? "") === String(prof.id)) {
-                        option.selected = true
+                const profSelect = createCustomSelect({
+                    placeholder: "Seleziona prof",
+                    options: profOptions,
+                    selectedValue: slotData.prof_id,
+                    onSelect: (newProfId) => {
+                        slotData.prof_id = newProfId
+                        slotData.interaction = null
+                        refreshAllTeamsSlots()
                     }
-                    profSelect.appendChild(option)
-                }
-
-                populateInteractionSelect(interSelect, slotData.prof_id, slotData.interaction)
-
-                profSelect.addEventListener("change", () => {
-                    slotData.prof_id = profSelect.value || null
-                    slotData.interaction = null
-                    populateInteractionSelect(interSelect, slotData.prof_id, null)
                 })
 
-                interSelect.addEventListener("change", () => {
-                    slotData.interaction = interSelect.value ? Number(interSelect.value) : null
+                // Build interaction options for the selected professor (no default placeholder inside menu)
+                const selectedProf = slotData.prof_id ? profById.get(String(slotData.prof_id)) : null
+                const profInteractions = Array.isArray(selectedProf?.interactions) ? selectedProf.interactions : []
+
+                const interOptions = selectedProf
+                    ? raritaInterazioni.map((rarityName, index) => {
+                        const rarityIndex = index + 1
+                        const interObj = profInteractions[index] || {}
+                        const labelParts = [
+                            interObj.nome || rarityName,
+                            rarityName
+                        ]
+                        if (interObj.punti !== undefined) {
+                            labelParts.push(`${interObj.punti} pt`)
+                        }
+
+                        const pairKey = `${String(slotData.prof_id)}:${rarityIndex}`
+                        return {
+                            value: String(rarityIndex),
+                            label: labelParts.join(" - "),
+                            disabled: usedPairs.has(pairKey)
+                        }
+                    })
+                    : []
+
+                const interSelect = createCustomSelect({
+                    placeholder: "Seleziona interazione",
+                    options: interOptions,
+                    selectedValue: slotData.interaction,
+                    disabled: !selectedProf,
+                    onSelect: (newInteraction) => {
+                        slotData.interaction = Number(newInteraction)
+                        refreshAllTeamsSlots()
+                    }
                 })
 
                 const removeBtn = document.createElement("button")
@@ -190,7 +383,7 @@
                 removeBtn.addEventListener("click", () => {
                     const teamSlots = selectionsByTeam.get(teamKey) || []
                     teamSlots.splice(slotIndex, 1)
-                    renderAllSlots(teamKey, slotsContainer)
+                    refreshAllTeamsSlots()
                 })
 
                 row.appendChild(profSelect)
@@ -242,6 +435,7 @@
                 const slotsContainer = document.createElement("div")
                 slotsContainer.className = "popup-element"
                 selectionSection.appendChild(slotsContainer)
+                slotsContainersByTeam.set(teamKey, slotsContainer)
 
                 const addBtn = document.createElement("button")
                 addBtn.type = "button"
@@ -256,9 +450,9 @@
                 selectionSection.appendChild(addBtn)
                 card.appendChild(selectionSection)
                 teamsContainer.appendChild(card)
-
-                renderAllSlots(teamKey, slotsContainer)
             })
+
+            refreshAllTeamsSlots()
 
             salvaButton.addEventListener("click", async () => {
                 const payload = teamList.map((t, teamIdx) => {
@@ -292,9 +486,7 @@
                     selectionsByTeam.set(teamKey, [])
                 }
 
-                teamsContainer.querySelectorAll(".popup-element .popup-element").forEach((slotsContainer) => {
-                    slotsContainer.innerHTML = ""
-                })
+                refreshAllTeamsSlots()
             })
 
             if (location.hash.startsWith("#")) {
